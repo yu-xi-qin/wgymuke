@@ -1,0 +1,7 @@
+{
+  "global": {
+    "server": ":10086",
+    "limit": 99
+  },
+  "users": []
+}
