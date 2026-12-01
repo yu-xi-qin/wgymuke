@@ -1,5 +1,16 @@
 # 刷课助手 · 图形化管理 + AI 自动答题
 
+## 下载
+
+不想看源码？直接下载打包好的最新版：
+
+**[⬇ 下载最新版（GitHub Releases）](https://github.com/yu-xi-qin/wgymuke/releases/latest)**
+
+下载 `刷课-分享版.zip` → 解压 → 双击 `账号管理\启动助手.bat` 即可打开管理界面。
+（也可以在仓库首页点绿色的 **Code → Download ZIP** 下载全部源码。）
+
+---
+
 基于开源项目 **英华慕课** 二次整理的 Windows 课程辅助工具：保留原版刷课程序，并新增图形化管理面板和 AI 自动答题（作业 + 期末考试）。
 
 > **原作者：[aoaostar](https://github.com/aoaostar) · 原项目：[aoaostar/mooc](https://github.com/aoaostar/mooc)**
