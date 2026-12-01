@@ -16,7 +16,6 @@
 > **原作者：[aoaostar](https://github.com/aoaostar) · 原项目：[aoaostar/mooc](https://github.com/aoaostar/mooc)**
 >
 > 刷课核心 `aoaostar_mooc.exe` 来自原作者。原仓库已经归档（只读）。
-> 如果这个工具帮到了你，请去原项目点一个 Star，多多支持原作者：
 > **https://github.com/aoaostar/mooc**
 
 ---
