@@ -77,6 +77,12 @@
   .dot.off { background: #e5534b; box-shadow: 0 0 0 3px rgba(229,83,75,.16); }
   .status-text { font-size: 13px; }
   .spacer { flex: 1; }
+  .mooc-hint {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(46,160,67,.08); border: 1px solid rgba(46,160,67,.35);
+    border-radius: var(--radius); padding: 9px 12px; margin: -8px 0 18px;
+    font-size: 12.5px; color: var(--text-2);
+  }
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
@@ -276,6 +282,10 @@
   }
   .prog-fill.doing { background: #e5534b; }
   .prog-fill.done { background: #2ea043; }
+  .prog-node {
+    font-size: 11px; color: var(--text-3); margin-top: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .prog-pct {
     font-family: var(--mono); font-size: 13px; text-align: right;
     font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -446,6 +456,11 @@
     <button class="btn" id="btnStart">启动刷课程序</button>
     <button class="btn danger" id="btnStop">停止刷课程序</button>
   </div>
+  <div class="mooc-hint" id="moocHint" style="display:none">
+    <span>刷课已启动，实时日志：</span>
+    <button class="btn sm" id="moocHintLog">查看实时日志</button>
+    <span>（日志会在这里展开，可随时关闭）</span>
+  </div>
 
   <div class="grid">
     <div>
@@ -591,10 +606,12 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>实时日志</h2>
-        <div class="hint">来自 <code>logs/aoaostar.log</code> 的最后 64 KB。</div>
-        <div class="logbox" id="logbox">点击「查看实时日志」加载</div>
+      <div class="card" id="logCard" style="display:none">
+        <h2>实时日志
+          <button class="btn sm" id="btnLogClose" style="margin-left:auto">关闭日志</button>
+        </h2>
+        <div class="hint">来自 <code>logs/aoaostar.log</code> 的最后 64 KB，每 3 秒刷新；关闭后停止刷新。</div>
+        <div class="logbox" id="logbox">加载中…</div>
       </div>
     </div>
   </div>
@@ -662,6 +679,7 @@ function renderStatus(m) {
     $('btnStart').disabled = false;
     $('btnStop').disabled = true;
   }
+  $('moocHint').style.display = (m && m.running) ? 'flex' : 'none';
 }
 
 function renderGlobal() {
@@ -1378,35 +1396,49 @@ function accSummary(r) {
   return t;
 }
 
-/** 进度条仍以日志为准（刷课程序实时推进），日志没有才退回平台数据 */
-function accPercent(r) {
-  if (r.log && (r.log.totalCourses || 0) > 0) {
-    return Math.max(0, Math.min(100, Number(r.log.percent) || 0));
-  }
+/** 顶部进度条以平台扫描到的课程进度为准；日志里的「当前进度」是视频节点进度，只做兜底展示 */
+function platformCourses(r) {
   const cs = [];
   (r.platforms || []).forEach((p) => {
-    if (p && p.ok) (p.courses || []).forEach((c) => cs.push(Number(c.percent) || 0));
+    if (p && p.ok) (p.courses || []).forEach((c) => cs.push(c));
   });
-  if (!cs.length) return 0;
-  return Math.round(cs.reduce((s, x) => s + x, 0) / cs.length);
+  return cs;
+}
+
+function accCourse(r) {
+  const cs = platformCourses(r);
+  if (cs.length) {
+    const logName = (r.log && r.log.course) || '';
+    let cur = logName ? cs.find((c) => c.name === logName) : null;
+    if (!cur) {
+      cur = cs.filter((c) => (Number(c.percent) || 0) < 100)
+        .sort((a, b) => (Number(a.percent) || 0) - (Number(b.percent) || 0))[0];
+    }
+    if (!cur) cur = cs[0];
+    return {
+      name: cur.name || '',
+      percent: Math.max(0, Math.min(100, Math.round(Number(cur.percent) || 0))),
+      courses: cs,
+    };
+  }
+  if (r.log && (r.log.totalCourses || 0) > 0) {
+    return {
+      name: r.log.course || '',
+      percent: Math.max(0, Math.min(100, Math.round(Number(r.log.percent) || 0))),
+      courses: null,
+    };
+  }
+  return { name: '', percent: 0, courses: null };
+}
+
+function accPercent(r) {
+  return accCourse(r).percent;
 }
 
 function accDone(r) {
-  if (r.log && (r.log.totalCourses || 0) > 0) return !!r.log.allDone;
-  const ps = (r.platforms || []).filter((p) => p.ok && (p.courses || []).length);
-  if (!ps.length) return false;
-  return ps.every((p) => p.courses.every((c) => (Number(c.percent) || 0) >= 100));
-}
-
-function firstCourseName(r) {
-  for (const p of (r.platforms || [])) {
-    if (!p.ok) continue;
-    const cs = p.courses || [];
-    const un = cs.filter((c) => (Number(c.percent) || 0) < 100).sort((a, b) => a.percent - b.percent);
-    if (un.length) return un[0].name;
-    if (cs.length) return cs[0].name;
-  }
-  return '';
+  const cs = platformCourses(r);
+  if (cs.length) return cs.every((c) => (Number(c.percent) || 0) >= 100);
+  return !!(r.log && r.log.allDone);
 }
 
 /** 所有未交卷的考试（头部标签点一下进第一场） */
@@ -1607,15 +1639,18 @@ function platformBlock(username, p, preferName) {
 }
 
 function rowHtml(r) {
-  const pct = accPercent(r);
+  const info = accCourse(r);
+  const pct = info.percent;
   const done = accDone(r);
   const s = accSummary(r);
   const multi = r.platforms.length > 1;
 
-  const course = (r.log && r.log.course) || firstCourseName(r) || (multi ? '多个平台' : '—');
-  const fin = (r.log && r.log.totalCourses)
-    ? ('已完成 ' + r.log.finishedCourses + '/' + r.log.totalCourses)
-    : (s.courseCount ? ('已完成 ' + s.courseDone + '/' + s.courseCount) : '');
+  const course = info.name || (multi ? '多个平台' : '—');
+  const fin = s.courseCount
+    ? ('已完成 ' + s.courseDone + '/' + s.courseCount)
+    : ((r.log && r.log.totalCourses)
+      ? ('已完成 ' + r.log.finishedCourses + '/' + r.log.totalCourses)
+      : '');
 
   let badges = '';
   if (multi) badges += '<span class="multi">' + r.platforms.length + ' 平台</span>';
@@ -1669,6 +1704,12 @@ function rowHtml(r) {
     +     '<div class="prog-course"><span class="pn" title="' + esc(course) + '">' + esc(course) + '</span>'
     +       badges + '</div>'
     +     '<div class="prog-track"><div class="prog-fill ' + (done ? 'done' : 'doing') + '" style="width:' + pct + '%"></div></div>'
+    +     ((r.log && r.log.currentNode)
+          ? '<div class="prog-node" title="刷课程序正在学习的视频节点，不是课程总进度">正在学习：'
+            + esc(r.log.currentNode)
+            + (r.log.currentNodePercent ? ' · 本节 ' + r.log.currentNodePercent + '%' : '')
+            + '</div>'
+          : '')
     +   '</div>'
     +   '<div class="prog-pct ' + (done ? 'done' : 'doing') + '"><span>' + pct + '%</span></div>'
     + '</div>'
@@ -2073,15 +2114,45 @@ async function moocAction(action) {
   } else {
     toast(j.running ? '停止失败' : '刷课程序已停止', j.running ? 'err' : 'ok');
   }
-  setTimeout(loadState(true), 800);
+  $('moocHint').style.display = j.running ? 'flex' : 'none';
+  setTimeout(() => loadState(true), 800);
+}
+
+function logOpen() {
+  return $('logCard').style.display !== 'none';
+}
+
+function stopLogPolling() {
+  if (logTimer) { clearInterval(logTimer); logTimer = null; }
 }
 
 async function loadLog() {
-  const r = await fetch('/api/log');
-  const t = await r.text();
-  const box = $('logbox');
-  box.textContent = t;
-  box.scrollTop = box.scrollHeight;
+  if (!logOpen()) return;
+  try {
+    const r = await fetch('/api/log');
+    const t = await r.text();
+    if (!logOpen()) return;
+    const box = $('logbox');
+    box.textContent = t;
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    if (!logOpen()) return;
+    $('logbox').textContent = '日志加载失败：' + e.message;
+  }
+}
+
+function openLog(scroll) {
+  $('logCard').style.display = '';
+  loadLog();
+  stopLogPolling();
+  logTimer = setInterval(loadLog, 3000);
+  if (scroll) $('logCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function closeLog() {
+  stopLogPolling();
+  $('logCard').style.display = 'none';
+  $('logbox').textContent = '点击「查看实时日志」加载';
 }
 
 /* -------------------------------------------------------------- 初始化 */
@@ -2092,7 +2163,9 @@ function markDirty() { dirty = true; }
   $('btnReload').addEventListener('click', () => loadState());
   $('btnStart').addEventListener('click', startWithCheck);
   $('btnStop').addEventListener('click', () => moocAction('stop'));
-$('btnLog').addEventListener('click', loadLog);
+$('btnLog').addEventListener('click', () => openLog(true));
+$('btnLogClose').addEventListener('click', closeLog);
+$('moocHintLog').addEventListener('click', () => openLog(true));
 $('btnProgRefresh').addEventListener('click', rescan);
 $('btnProbe').addEventListener('click', probeAccounts);
 $('btnAiSave').addEventListener('click', saveAiSettingsClick);
@@ -2146,9 +2219,6 @@ loadAiSettings().then(() => pullAnswer().then(renderAnswer));
 setInterval(() => { if (!dirty) loadState(true); }, 15000);
 // 4 秒一个心跳：日志进度 + 平台考试/作业状态（状态接口读的是服务端内存，几乎零成本）
 setInterval(tick, 4000);
-logTimer = setInterval(() => {
-  if ($('logbox').textContent !== '点击「查看实时日志」加载') loadLog();
-}, 3000);
 </script>
 </body>
 </html>

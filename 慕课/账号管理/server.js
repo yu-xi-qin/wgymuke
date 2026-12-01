@@ -9,7 +9,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const { execFile, exec, spawn } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const answerer = require('./answerer');
 
 const ROOT = path.resolve(__dirname, '..');       // C:\刷课
@@ -60,7 +60,7 @@ function timestamp() {
 
 function moocStatus() {
   return new Promise((resolve) => {
-    exec('tasklist /FI "IMAGENAME eq aoaostar_mooc.exe" /FO CSV /NH', (err, stdout) => {
+    execFile('tasklist', ['/FI', 'IMAGENAME eq aoaostar_mooc.exe', '/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) => {
       if (err) return resolve({ running: false, pid: null });
       const lines = String(stdout).split(/\r?\n/).filter((l) => l.trim());
       const hit = lines.find((l) => /aoaostar_mooc\.exe/i.test(l));
@@ -835,8 +835,9 @@ function statusPayload() {
   };
 }
 
-/** 还有未交考试/作业就 45 秒扫一次；全交清后降到 5 分钟一次，不白打平台 */
-function nextScanGap() {
+/** 刷课运行中或还有未交考试/作业时 45 秒扫一次；都结束才降到 5 分钟一次 */
+function nextScanGap(moocRunning) {
+  if (moocRunning) return 45 * 1000;
   const list = [...STATUS.values()].map((x) => x.data);
   if (!list.length) return 30 * 1000;
   const need = list.some((d) => !d.ok
@@ -846,7 +847,8 @@ function nextScanGap() {
 
 async function scanLoop() {
   try { await scanAll(); } catch (e) { /* 单次失败不影响下一轮 */ }
-  setTimeout(scanLoop, nextScanGap());
+  const mooc = await moocStatus();
+  setTimeout(scanLoop, nextScanGap(mooc.running));
 }
 
 

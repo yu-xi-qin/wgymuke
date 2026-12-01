@@ -3,7 +3,7 @@
 # 双击托盘图标打开页面；右键菜单可启停刷课程序。
 # 关闭这个脚本不会影响刷课（刷课进程由它独立启动）。
 
-param([switch]$StartMooc)
+param([switch]$StartMooc, [switch]$OpenPage)
 
 $ErrorActionPreference = 'SilentlyContinue'
 
@@ -254,6 +254,9 @@ if ($okNode) {
   else { $tipText = "管理服务已就绪（刷课程序未启动）`n右键可启动刷课" }
 }
 Show-Balloon '刷课管理器' $tipText 'Info'
+
+# 从「启动助手」进入时自动打开管理页面；若服务没起来就不打开空白页
+if ($OpenPage -and $okNode) { Start-Process $pageUrl }
 
 # ---------------------------------------------------------------- 主循环
 while ($script:running) {
