@@ -6,7 +6,7 @@
 
 **[⬇ 下载最新版（GitHub Releases）](https://github.com/yu-xi-qin/wgymuke/releases/latest)**
 
-下载 `刷课-分享版.zip` → 解压 → 双击 `账号管理\启动助手.bat` 即可打开管理界面。
+下载 `default.zip` → 解压 → 双击 `账号管理\启动助手.bat` 即可打开管理界面。
 （也可以在仓库首页点绿色的 **Code → Download ZIP** 下载全部源码。）
 
 ---
