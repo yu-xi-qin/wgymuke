@@ -56,6 +56,21 @@ function timestamp() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+/**
+ * 只保留网站根地址（协议 + 域名 + 端口）。
+ * 用户常把课程页地址整段粘进来（如 /user/index?kind=run），
+ * 后面拼接登录接口时路径会插错，导致本来正确的账号被判登录失败。
+ */
+function normalizeBaseUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+  } catch (e) { /* 非法地址原样返回，交给上层校验报错 */ }
+  return s.replace(/\/+$/, '');
+}
+
 /* ------------------------------------------------------- 刷课进程状态 */
 
 function moocStatus() {
@@ -130,12 +145,13 @@ async function startMoocProcess() {
  */
 function probeAccount(user) {
   return new Promise((resolve) => {
-    const base = String(user.base_url || '').trim().replace(/\/+$/, '');
+    const base = normalizeBaseUrl(user.base_url);
     const sid = Number(user.school_id) || 0;
     if (!base) return resolve({ ok: false, reason: '网站地址为空' });
 
     const url = `${base}/api/login.json?schoolId=${sid}&username=${encodeURIComponent(user.username)}&password=${encodeURIComponent(user.password)}&isAllCookie=1`;
-    const req = https.get(url, { timeout: 12000, rejectUnauthorized: false }, (res) => {
+    const lib = base.startsWith('https:') ? https : http;
+    const req = lib.get(url, { timeout: 12000, rejectUnauthorized: false }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { if (body.length < 20000) body += c; });
@@ -229,7 +245,7 @@ function normalizeConfig(cfg) {
       limit: Math.max(1, Number(g.limit) || 99),
     },
     users: (cfg.users || []).map((u) => ({
-      base_url: String(u.base_url ?? '').trim().replace(/\/+$/, ''),
+      base_url: normalizeBaseUrl(u.base_url),
       school_id: Math.max(0, Number(u.school_id) || 0),
       username: String(u.username ?? '').trim(),
       password: String(u.password ?? ''),
@@ -455,7 +471,7 @@ async function fetchExamScore(user, nodeId, examId) {
   return parseFinalScore(html);
 }
 
-function baseOf(u) { return String(u.base_url || '').trim().replace(/\/+$/, ''); }
+function baseOf(u) { return normalizeBaseUrl(u.base_url); }
 function keyOf(u) { return baseOf(u) + '|' + String(u.username || '').trim(); }
 
 function emptySummary() {
@@ -594,6 +610,8 @@ async function fetchAccountStatus(user) {
       id: 'c' + c.id,
       name: String(c.name || '').trim(),
       percent: Math.round((Number(c.progress) || 0) * 100),
+      startDate: String(c.startDate || ''),
+      endDate: String(c.endDate || ''),
       exams: [],
       works: [],
       chapterError: null,
@@ -857,14 +875,25 @@ async function handleApi(req, res, url) {
   const p = url.pathname;
 
   if (req.method === 'GET' && p === '/api/state') {
-    const cfg = readJson(CONFIG_PATH, null);
-    const sites = readJson(SITES_PATH, []);
-    const pending = readJson(PENDING_PATH, []);
+    const cfgRaw = readJson(CONFIG_PATH, null);
+    const cfg = cfgRaw && Array.isArray(cfgRaw.users)
+      ? Object.assign({}, cfgRaw, {
+        users: cfgRaw.users.map((u) => Object.assign({}, u, { base_url: normalizeBaseUrl(u.base_url) })),
+      })
+      : cfgRaw;
+    const sitesRaw = readJson(SITES_PATH, []);
+    const sites = Array.isArray(sitesRaw)
+      ? sitesRaw.map((s) => Object.assign({}, s, { url: normalizeBaseUrl(s.url) }))
+      : [];
+    const pendingRaw = readJson(PENDING_PATH, []);
+    const pending = Array.isArray(pendingRaw)
+      ? pendingRaw.map((a) => Object.assign({}, a, { base_url: normalizeBaseUrl(a.base_url) }))
+      : [];
     const status = await moocStatus();
     return send(res, 200, {
       config: cfg,
       sites,
-      pending: Array.isArray(pending) ? pending : [],
+      pending,
       mooc: status,
       configPath: CONFIG_PATH,
       configExists: fs.existsSync(CONFIG_PATH),
@@ -1133,7 +1162,7 @@ async function handleApi(req, res, url) {
     const clean = [];
     for (const s of payload.sites) {
       const name = String(s.name ?? '').trim();
-      const url = String(s.url ?? '').trim().replace(/\/+$/, '');
+      const url = normalizeBaseUrl(s.url);
       if (!name || !url) continue;
       if (!/^https?:\/\/[^\s/]+/.test(url)) continue;
       if (seen.has(name)) continue;
@@ -1167,7 +1196,7 @@ async function handleApi(req, res, url) {
       while (queue.length) {
         const u = queue.shift();
         const r = await probeAccount(u);
-        results.push({ username: u.username, base_url: u.base_url, ok: r.ok, reason: r.reason });
+        results.push({ username: u.username, base_url: normalizeBaseUrl(u.base_url), ok: r.ok, reason: r.reason });
       }
     });
     await Promise.all(workers);
@@ -1198,10 +1227,13 @@ async function handleApi(req, res, url) {
     const seen = new Set();
     for (const a of src) {
       const username = String(a.username ?? '').trim();
-      if (!username || seen.has(username)) continue;
-      seen.add(username);
+      const base_url = normalizeBaseUrl(a.base_url);
+      // 同一学号在不同网站是不同账号，去重必须带上网站
+      const key = base_url + '\n' + username;
+      if (!username || seen.has(key)) continue;
+      seen.add(key);
       clean.push({
-        base_url: String(a.base_url ?? '').trim().replace(/\/+$/, ''),
+        base_url,
         school_id: Math.max(0, Number(a.school_id) || 0),
         username,
         password: String(a.password ?? ''),

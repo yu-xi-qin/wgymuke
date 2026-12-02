@@ -20,15 +20,61 @@ if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Forc
 $outLog = Join-Path $logDir 'manager.out.log'
 $errLog = Join-Path $logDir 'manager.err.log'
 
+# 管理页面用 Edge 应用模式打开：独立窗口 + 独立配置，停止助手时可可靠关闭
+$edgeProfile = Join-Path $env:LOCALAPPDATA 'MoocManagerPage'
+
 [void][System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms')
 [void][System.Reflection.Assembly]::LoadWithPartialName('System.Drawing')
+
+# ---------------------------------------------------------------- 管理页面窗口
+function Find-Edge {
+  $paths = @()
+  if (${env:ProgramFiles(x86)}) { $paths += (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe') }
+  if ($env:ProgramFiles) { $paths += (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe') }
+  if ($env:LOCALAPPDATA) { $paths += (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe') }
+  foreach ($p in $paths) {
+    if (Test-Path $p) { return $p }
+  }
+  return $null
+}
+
+function Get-ManagerPageProcess {
+  Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -and $_.CommandLine.Contains($edgeProfile) }
+}
+
+function Open-ManagerPage {
+  $edge = Find-Edge
+  if (-not $edge) { Start-Process $pageUrl; return }
+  $ids = @(Get-ManagerPageProcess | Select-Object -ExpandProperty ProcessId)
+  if ($ids.Count) {
+    $win = Get-Process -Id $ids -ErrorAction SilentlyContinue |
+      Where-Object { $_.MainWindowHandle -ne 0 }
+    if ($win) { return }   # 页面窗口已经开着，不重复打开
+  }
+  $edgeArgs = @(
+    "--app=$pageUrl",
+    "--user-data-dir=`"$edgeProfile`"",
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--window-size=1500,1000'
+  )
+  try { Start-Process -FilePath $edge -ArgumentList $edgeArgs }
+  catch { Start-Process $pageUrl }
+}
+
+function Close-ManagerPage {
+  Get-ManagerPageProcess | ForEach-Object {
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+  }
+}
 
 # ---------------------------------------------------------------- 单实例
 $created = $false
 $mutex = New-Object System.Threading.Mutex($true, 'Local\MoocTrayIcon', [ref]$created)
 if (-not $created) {
   # 已有实例在跑，直接把页面打开，避免出现两个托盘图标
-  Start-Process $pageUrl
+  Open-ManagerPage
   exit
 }
 
@@ -37,15 +83,12 @@ function Find-Node {
   $c = Get-Command node -ErrorAction SilentlyContinue
   if ($c) { return $c.Source }
 
-  if (Test-Path 'D:\node-v24\node.exe') { return 'D:\node-v24\node.exe' }
-
-  $base = Join-Path $env:USERPROFILE '.workbuddy\binaries\node\versions'
-  if (Test-Path $base) {
-    $dirs = Get-ChildItem $base -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending
-    foreach ($d in $dirs) {
-      $exe = Join-Path $d.FullName 'node.exe'
-      if (Test-Path $exe) { return $exe }
-    }
+  $paths = @()
+  if ($env:ProgramFiles) { $paths += (Join-Path $env:ProgramFiles 'nodejs\node.exe') }
+  if (${env:ProgramFiles(x86)}) { $paths += (Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe') }
+  if ($env:LOCALAPPDATA) { $paths += (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe') }
+  foreach ($p in $paths) {
+    if (Test-Path $p) { return $p }
   }
   return $null
 }
@@ -186,7 +229,7 @@ function Add-MenuItem {
   return $mi
 }
 
-$miOpen = Add-MenuItem $menu '打开管理页面' { Start-Process $pageUrl } $true
+$miOpen = Add-MenuItem $menu '打开管理页面' { Open-ManagerPage } $true
 $null  = Add-MenuItem $menu '打开刷课状态页' { Start-Process $moocUrl } $false
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 
@@ -215,6 +258,7 @@ $null = Add-MenuItem $menu '重启管理服务' {
 } $false
 
 $null = Add-MenuItem $menu '退出（刷课继续跑）' {
+  Close-ManagerPage
   Stop-Manager
   $ni.Visible = $false
   $ni.Dispose()
@@ -222,6 +266,7 @@ $null = Add-MenuItem $menu '退出（刷课继续跑）' {
 } $false
 
 $null = Add-MenuItem $menu '完全退出（连刷课一起停）' {
+  Close-ManagerPage
   Stop-Manager
   Stop-Mooc
   $ni.Visible = $false
@@ -231,7 +276,7 @@ $null = Add-MenuItem $menu '完全退出（连刷课一起停）' {
 
 $miOpen.DefaultItem = $true
 $ni.ContextMenuStrip = $menu
-$ni.Add_MouseDoubleClick({ Start-Process $pageUrl })
+$ni.Add_MouseDoubleClick({ Open-ManagerPage })
 
 # ---------------------------------------------------------------- 启动
 $script:running = $true
@@ -256,7 +301,7 @@ if ($okNode) {
 Show-Balloon '刷课管理器' $tipText 'Info'
 
 # 从「启动助手」进入时自动打开管理页面；若服务没起来就不打开空白页
-if ($OpenPage -and $okNode) { Start-Process $pageUrl }
+if ($OpenPage -and $okNode) { Open-ManagerPage }
 
 # ---------------------------------------------------------------- 主循环
 while ($script:running) {

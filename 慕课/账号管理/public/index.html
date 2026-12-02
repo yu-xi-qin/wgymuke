@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>刷课配置管理器</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root {
     --bg: #f6f7f9;
@@ -84,7 +85,7 @@
     font-size: 12.5px; color: var(--text-2);
   }
 
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 18px; align-items: start; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 
   .card {
@@ -129,6 +130,35 @@
   tbody tr:hover { background: var(--panel-2); }
   td input, td select { padding: 5px 7px; font-size: 12.5px; }
   .idx { color: var(--text-3); font-family: var(--mono); font-size: 12px; width: 30px; }
+  .user-cell { display: flex; align-items: center; gap: 5px; }
+  .user-cell input { min-width: 0; }
+  .site-name { margin-top: 3px; font-size: 11px; color: var(--text-3); line-height: 1.2; }
+  /* 同一学号的多网站账号：折叠成一组 */
+  .group-head { cursor: pointer; background: var(--panel-2); }
+  .group-head:hover { background: var(--hover, rgba(128,128,128,.1)); }
+  .group-head .caret {
+    flex: 0 0 auto; width: 10px; text-align: center; font-size: 10px;
+    color: var(--text-3); transition: transform .2s ease;
+  }
+  .group-head.open .caret { transform: rotate(90deg); }
+  .group-sites {
+    font-size: 12px; color: var(--text-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  tr.group-child > td { padding: 4px 8px 4px 14px; }
+  .site-row {
+    display: grid; grid-template-columns: 84px minmax(0, 1fr) 104px 66px 26px;
+    gap: 8px; align-items: center;
+  }
+  .site-badge {
+    font-size: 11px; color: var(--text-2); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .site-row input { padding: 4px 6px; font-size: 12px; }
+  .site-row .pw-wrap input { padding-right: 26px; }
+  .site-row .icon-btn { padding: 2px; }
+  .site-row .eye { right: 2px; font-size: 11px; }
   .pw-wrap { position: relative; display: flex; }
   .pw-wrap input { padding-right: 30px; }
   .eye {
@@ -193,6 +223,7 @@
   .pending-reason { font-size: 12px; color: #e5534b; }
   .tag.warn { background: rgba(229,83,75,.14); color: #e5534b; }
   .card.pending-card { border-left: 3px solid #e5534b; }
+  .pending-site { font-size: 11.5px; color: var(--text-3); font-family: var(--mono); margin-bottom: 2px; }
 
   /* ---------------- 学习进度面板 ---------------- */
   .prog-list { display: flex; flex-direction: column; }
@@ -345,8 +376,25 @@
   .evt-line { font-size: 12px; color: var(--text-3); margin: -2px 0 10px; }
   .evt-line b { color: var(--accent-text); font-weight: 500; }
 
-  .pf-block { padding: 8px 0 6px 14px; border-top: 1px dashed var(--border); }
-  .prog-pf-head { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .pf-block { border-top: 1px dashed var(--border); }
+  .prog-pf-head {
+    display: flex; align-items: center; gap: 10px; font-size: 12px;
+    padding: 8px 6px 8px 14px;
+  }
+  .prog-pf-head[data-site-toggle] { cursor: pointer; user-select: none; }
+  .prog-pf-head[data-site-toggle]:hover { background: var(--hover, rgba(128,128,128,.06)); }
+  .pf-caret {
+    flex: none; width: 10px; text-align: center; font-size: 10px;
+    color: var(--text-3); transition: transform .2s ease;
+  }
+  .pf-block.open > .prog-pf-head .pf-caret { transform: rotate(90deg); }
+  .pf-site {
+    flex: none; color: var(--text); font-weight: 500; max-width: 170px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pf-courses { display: none; padding-left: 24px; padding-bottom: 4px; }
+  .pf-block.open > .pf-courses { display: block; }
+  .pf-courses > .pf-course:first-child { border-top: none; }
   .pf-url {
     font-family: var(--mono); font-size: 11px; color: var(--text-3); flex: none;
     max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -359,14 +407,19 @@
   .pf-note { font-size: 11.5px; color: var(--text-3); }
   .pf-note.err { color: #e5534b; }
 
-  .ex-row {
-    display: grid; grid-template-columns: 128px 1fr; gap: 10px;
-    align-items: start; padding: 4px 0;
+  /* 展开后的每门课程：课程名 + 进度条 + 百分比 */
+  .pf-course { padding: 7px 0 3px; border-top: 1px dashed var(--border); }
+  .pfc-head {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(80px, 1fr) 46px;
+    gap: 10px; align-items: center;
   }
-  .ex-cname {
-    font-size: 11.5px; color: var(--text-3); padding-top: 2px;
+  .pfc-name {
+    font-size: 11.5px; color: var(--text-2);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .pf-course .prog-track { height: 6px; }
+  .pf-course .prog-pct { font-size: 12px; }
+  .pf-course .ex-chips { margin-top: 5px; }
   .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .ex-empty { font-size: 11.5px; color: var(--text-3); padding: 4px 0 4px 14px; }
 </style>
@@ -467,7 +520,7 @@
       <!-- 批量添加 -->
       <div class="card">
         <h2>批量添加账号</h2>
-        <div class="hint">粘贴多个学号（每行一个，也支持空格/逗号分隔），选择网站后一键生成账号。</div>
+        <div class="hint">粘贴多个学号（每行一个，也支持空格/逗号分隔），选择网站后一键生成账号。同一学号可以在不同网站各加一条，会同时刷课。</div>
 
         <div class="field">
           <label for="bulkUsers">学号列表</label>
@@ -506,7 +559,7 @@
         </div>
 
         <div class="hint" style="margin-top:12px;margin-bottom:0">
-          密码留空时，所有账号统一使用「批量密码规则」中填写的原始密码；若在左侧「密码」框中填写，则优先使用该值。重复学号会自动跳过。
+          密码留空时，所有账号统一使用「批量密码规则」中填写的原始密码；若在左侧「密码」框中填写，则优先使用该值。同一网站下重复的学号会自动跳过。
         </div>
       </div>
 
@@ -529,7 +582,7 @@
       <!-- 网站库 -->
       <div class="card">
         <h2>网站预设库</h2>
-        <div class="hint">保存常用学习平台，添加账号时可直接选用。数据存于 <code>sites.json</code>。</div>
+        <div class="hint">保存常用学习平台，添加账号时可直接选用（粘贴课程页地址也可以，会自动取网站根地址）。数据存于 <code>sites.json</code>。</div>
         <div class="row">
           <div class="field">
             <label for="sName">名称</label>
@@ -537,7 +590,7 @@
           </div>
           <div class="field">
             <label for="sUrl">网站地址</label>
-            <input id="sUrl" class="mono" type="text" placeholder="https://wuhues.xinghanjjkj.com">
+            <input id="sUrl" class="mono" type="text" placeholder="https://example.com">
           </div>
           <div class="field" style="max-width:100px">
             <label for="sSchool">学校 ID</label>
@@ -560,19 +613,19 @@
       <!-- 账号列表 -->
       <div class="card">
         <h2>账号列表 <span class="tag" id="userCount">0</span></h2>
-        <div class="hint">共 <span id="userCount2">0</span> 个账号。改动后记得点底部「保存配置」。</div>
+        <div class="hint">共 <span id="userCount2">0</span> 个账号、<span id="userCountSites">0</span> 个网站。同一学号的多网站账号折叠成一行，点该行即可展开。改动后记得点底部「保存配置」。</div>
         <div class="row" style="margin-bottom:12px">
           <button class="btn" id="btnProbe">检测账号有效性</button>
           <button class="btn" id="btnAddRow">＋ 手动加一行</button>
           <span style="font-size:12.5px;color:var(--text-2)">改动后点「保存配置」会自动重启刷课</span>
         </div>
         <div id="warnBox"></div>
-        <table>
+        <table style="table-layout:fixed">
           <thead>
             <tr>
               <th class="idx">#</th>
-              <th>学号</th>
-              <th>密码</th>
+              <th style="width:104px">学号</th>
+              <th style="width:112px">密码</th>
               <th>网站</th>
               <th style="width:76px">学校 ID</th>
               <th style="width:36px"></th>
@@ -633,6 +686,33 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
+/** 只保留网站根地址，与服务端 normalizeBaseUrl 保持一致 */
+function normBase(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+  } catch (e) { /* 非法地址原样交给校验 */ }
+  return s.replace(/\/+$/, '');
+}
+
+/** 账号唯一键：同一学号在不同网站是不同账号 */
+function acctKey(u) {
+  return normBase(u && u.base_url) + '\n' + String((u && u.username) || '').trim();
+}
+
+function siteLabel(url) {
+  const n = normBase(url);
+  const s = SITES.find((x) => normBase(x.url) === n);
+  return s ? s.name : '';
+}
+
+function acctLabel(u) {
+  const s = siteLabel(u && u.base_url);
+  return String((u && u.username) || '') + (s ? '（' + s + '）' : '');
+}
+
 /* ------------------------------------------------------------ 提示条 */
 function toast(msg, type) {
   const t = $('toast');
@@ -652,6 +732,9 @@ async function loadState(silent) {
     if (!CFG.global) CFG.global = { server: ':10086', limit: 99 };
     SITES = Array.isArray(s.sites) ? s.sites : [];
     PENDING = Array.isArray(s.pending) ? s.pending : [];
+    SITES.forEach((it) => { it.url = normBase(it.url); });
+    (CFG.users || []).forEach((u) => { u.base_url = normBase(u.base_url); });
+    PENDING.forEach((p) => { p.base_url = normBase(p.base_url); });
     $('cfgPath').textContent = s.configPath || '';
     renderStatus(s.mooc);
     renderGlobal();
@@ -712,6 +795,16 @@ function renderSites() {
       syncSiteOptions();
     });
   });
+  body.querySelectorAll('input[data-sk="url"]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.si);
+      const v = normBase(inp.value);
+      inp.value = v;
+      SITES[i].url = v;
+      markDirty();
+      syncSiteOptions();
+    });
+  });
   body.querySelectorAll('[data-del]').forEach((b) => {
     b.addEventListener('click', () => {
       SITES.splice(Number(b.dataset.del), 1);
@@ -723,8 +816,8 @@ function renderSites() {
   body.querySelectorAll('[data-apply]').forEach((b) => {
     b.addEventListener('click', () => {
       const s = SITES[Number(b.dataset.apply)];
-      $('bulkSite').value = s.url;
-      $('bulkSchool').value = s.school_id;
+      $('bulkSite').value = normBase(s.url);
+      $('bulkSchool').value = Number(s.school_id) || 0;
       toast('已套用「' + s.name + '」到添加表单');
     });
   });
@@ -733,9 +826,13 @@ function renderSites() {
 
 function syncSiteOptions() {
   const sel = $('bulkSite');
-  const prev = sel.value;
-  const urls = new Set(SITES.map((s) => s.url));
-  (CFG.users || []).forEach((u) => urls.add(u.base_url));
+  const prevRaw = sel.value;
+  const prev = (prevRaw === '__custom__' || prevRaw === '__all__') ? prevRaw : normBase(prevRaw);
+  const urls = new Set(SITES.map((s) => normBase(s.url)).filter(Boolean));
+  (CFG.users || []).forEach((u) => {
+    const n = normBase(u.base_url);
+    if (n) urls.add(n);
+  });
 
   sel.innerHTML = '';
   const auto = document.createElement('option');
@@ -743,8 +840,15 @@ function syncSiteOptions() {
   auto.textContent = '— 请选择网站 —';
   sel.appendChild(auto);
 
+  if (SITES.length) {
+    const all = document.createElement('option');
+    all.value = '__all__';
+    all.textContent = '★ 全部网站（每个学号在每站各加一条）';
+    sel.appendChild(all);
+  }
+
   [...urls].forEach((url) => {
-    const site = SITES.find((s) => s.url === url);
+    const site = SITES.find((s) => normBase(s.url) === url);
     const o = document.createElement('option');
     o.value = url;
     o.textContent = site ? site.name + '  (' + url + ')' : url;
@@ -757,37 +861,110 @@ function syncSiteOptions() {
   custom.textContent = '+ 自定义网站地址…';
   sel.appendChild(custom);
 
-  if (prev) sel.value = prev;
-  if (sel.value !== prev && urls.has(prev)) sel.value = prev;
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
 
   const customWrap = $('customUrlWrap');
-  if (sel.value === '__custom__') {
-    customWrap.style.display = 'block';
-  } else {
-    customWrap.style.display = 'none';
-  }
+  customWrap.style.display = sel.value === '__custom__' ? 'block' : 'none';
 }
 
 /* ---------------------------------------------------------- 账号列表 */
+const OPEN_GROUPS = new Set();  // 账号列表里展开的学号
+
+function siteText(url) {
+  return siteLabel(url) || shortUrl(normBase(url)) || '未填网站';
+}
+
+function flatUserRow(u, i, no) {
+  const label = siteLabel(u.base_url);
+  return '<tr>' +
+    '<td class="idx">' + no + '</td>' +
+    '<td><div class="user-cell"><input class="mono" type="text" value="' + esc(u.username) + '" data-ui="' + i + '" data-uk="username"></div></td>' +
+    '<td><div class="pw-wrap"><input type="password" class="mono" value="' + esc(u.password) + '" data-ui="' + i + '" data-uk="password">' +
+    '<button class="eye" data-eye="' + i + '" title="显示/隐藏">👁</button></div></td>' +
+    '<td><input class="mono" type="text" value="' + esc(normBase(u.base_url)) + '" data-ui="' + i + '" data-uk="base_url" title="' + esc(u.base_url) + '">' +
+    (label ? '<div class="site-name">' + esc(label) + '</div>' : '') + '</td>' +
+    '<td><input class="mono" type="number" min="0" value="' + (Number(u.school_id) || 0) + '" data-ui="' + i + '" data-uk="school_id"></td>' +
+    '<td><button class="icon-btn" data-delu="' + i + '" title="删除">✕</button></td>' +
+    '</tr>';
+}
+
+function childUserRow(u, i, name, open) {
+  return '<tr class="group-child" data-group="' + esc(name) + '"' + (open ? '' : ' hidden') + '>' +
+    '<td colspan="6"><div class="site-row">' +
+    '<span class="site-badge" title="' + esc(u.base_url) + '">' + esc(siteText(u.base_url)) + '</span>' +
+    '<input class="mono" type="text" value="' + esc(normBase(u.base_url)) + '" data-ui="' + i + '" data-uk="base_url" placeholder="网站地址" title="' + esc(u.base_url) + '">' +
+    '<div class="pw-wrap"><input type="password" class="mono" value="' + esc(u.password) + '" data-ui="' + i + '" data-uk="password" placeholder="密码">' +
+    '<button class="eye" data-eye="' + i + '" title="显示/隐藏">👁</button></div>' +
+    '<input class="mono" type="number" min="0" value="' + (Number(u.school_id) || 0) + '" data-ui="' + i + '" data-uk="school_id" title="学校 ID">' +
+    '<button class="icon-btn" data-delu="' + i + '" title="删除这个网站的账号">✕</button>' +
+    '</div></td></tr>';
+}
+
+function groupHeadRow(name, idxs, users, no) {
+  const open = OPEN_GROUPS.has(name);
+  const labels = [];
+  idxs.forEach((j) => {
+    const t = siteText(users[j].base_url);
+    if (!labels.includes(t)) labels.push(t);
+  });
+  const summary = idxs.length + ' 个网站 · ' + labels.join('、');
+  return '<tr class="group-head' + (open ? ' open' : '') + '" data-group="' + esc(name) + '" title="点击展开 / 收起这个学号的全部网站">' +
+    '<td class="idx"><span class="caret">▶</span></td>' +
+    '<td><div class="user-cell"><input class="mono" type="text" value="' + esc(name) + '" data-gname="' + esc(name) + '" title="学号；修改会同步这个学号下的所有网站账号">' +
+    '</div></td>' +
+    '<td></td>' +
+    '<td class="group-sites" title="' + esc(summary) + '">' + esc(summary) + '</td>' +
+    '<td></td>' +
+    '<td></td>' +
+    '</tr>';
+}
+
 function renderUsers() {
   const body = $('usersBody');
   body.innerHTML = '';
   const users = CFG.users || [];
-  $('userCount').textContent = users.length;
+
+  const byName = new Map();
+  users.forEach((u, i) => {
+    const n = String(u.username || '').trim();
+    if (!n) return;
+    if (!byName.has(n)) byName.set(n, []);
+    byName.get(n).push(i);
+  });
+
+  // 学号已删除或只剩一个网站时，不再保留展开状态
+  [...OPEN_GROUPS].forEach((n) => {
+    const idxs = byName.get(n);
+    if (!idxs || idxs.length < 2) OPEN_GROUPS.delete(n);
+  });
+
+  $('userCount').textContent = byName.size +
+    users.filter((u) => !String(u.username || '').trim()).length;
   $('userCount2').textContent = users.length;
+  $('userCountSites').textContent = new Set(users.map((u) => normBase(u.base_url)).filter(Boolean)).size;
   $('usersEmpty').style.display = users.length ? 'none' : 'block';
 
+  let no = 0;
+  const seen = new Set();
   users.forEach((u, i) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML =
-      '<td class="idx">' + (i + 1) + '</td>' +
-      '<td><input class="mono" type="text" value="' + esc(u.username) + '" data-ui="' + i + '" data-uk="username"></td>' +
-      '<td><div class="pw-wrap"><input type="password" class="mono" value="' + esc(u.password) + '" data-ui="' + i + '" data-uk="password">' +
-      '<button class="eye" data-eye="' + i + '" title="显示/隐藏">👁</button></div></td>' +
-      '<td><input class="mono" type="text" value="' + esc(u.base_url) + '" data-ui="' + i + '" data-uk="base_url"></td>' +
-      '<td><input class="mono" type="number" min="0" value="' + (Number(u.school_id) || 0) + '" data-ui="' + i + '" data-uk="school_id"></td>' +
-      '<td><button class="icon-btn" data-delu="' + i + '" title="删除">✕</button></td>';
-    body.appendChild(tr);
+    const name = String(u.username || '').trim();
+    if (!name) {
+      no++;
+      body.insertAdjacentHTML('beforeend', flatUserRow(u, i, no));
+      return;
+    }
+    if (seen.has(name)) return;
+    seen.add(name);
+    const idxs = byName.get(name);
+    if (idxs.length === 1) {
+      no++;
+      body.insertAdjacentHTML('beforeend', flatUserRow(u, i, no));
+      return;
+    }
+    no++;
+    const open = OPEN_GROUPS.has(name);
+    body.insertAdjacentHTML('beforeend', groupHeadRow(name, idxs, users, no));
+    idxs.forEach((j) => body.insertAdjacentHTML('beforeend', childUserRow(users[j], j, name, open)));
   });
 
   body.querySelectorAll('[data-ui]').forEach((inp) => {
@@ -795,6 +972,73 @@ function renderUsers() {
       const i = Number(inp.dataset.ui), k = inp.dataset.uk;
       CFG.users[i][k] = (k === 'school_id') ? (Number(inp.value) || 0) : inp.value;
       markDirty();
+    });
+  });
+  body.querySelectorAll('input[data-uk="base_url"]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.ui);
+      const v = normBase(inp.value);
+      inp.value = v;
+      inp.title = v;
+      CFG.users[i].base_url = v;
+      markDirty();
+      const siteRow = inp.closest('.site-row');
+      if (siteRow) {
+        const badge = siteRow.querySelector('.site-badge');
+        if (badge) { badge.textContent = siteText(v); badge.title = v; }
+      } else {
+        const td = inp.closest('td');
+        let lab = td && td.querySelector('.site-name');
+        const name = siteLabel(v);
+        if (name) {
+          if (!lab) {
+            lab = document.createElement('div');
+            lab.className = 'site-name';
+            td.appendChild(lab);
+          }
+          lab.textContent = name;
+        } else if (lab) {
+          lab.remove();
+        }
+      }
+      syncSiteOptions();
+    });
+  });
+  body.querySelectorAll('[data-gname]').forEach((inp) => {
+    inp.addEventListener('input', markDirty);
+    inp.addEventListener('change', () => {
+      const oldName = inp.dataset.gname;
+      const newName = inp.value.trim();
+      if (!newName || newName === oldName) { inp.value = oldName; return; }
+      CFG.users.forEach((u) => {
+        if (String(u.username || '').trim() === oldName) u.username = newName;
+      });
+      if (OPEN_GROUPS.delete(oldName)) OPEN_GROUPS.add(newName);
+      markDirty();
+      renderUsers();
+      syncSiteOptions();
+    });
+  });
+  const toggleHead = (head) => {
+    const name = head.dataset.group;
+    const open = !OPEN_GROUPS.has(name);
+    if (open) OPEN_GROUPS.add(name); else OPEN_GROUPS.delete(name);
+    head.classList.toggle('open', open);
+    body.querySelectorAll('tr.group-child').forEach((row) => {
+      if (row.dataset.group === name) row.hidden = !open;
+    });
+  };
+  body.querySelectorAll('tr.group-head').forEach((head) => {
+    // 收起状态下点学号输入框也直接展开；展开后再点才进入改名
+    head.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('[data-gname]') && !head.classList.contains('open')) {
+        ev.preventDefault();
+        toggleHead(head);
+      }
+    });
+    head.addEventListener('click', (ev) => {
+      if (ev.target.closest('input,button')) return;
+      toggleHead(head);
     });
   });
   body.querySelectorAll('[data-eye]').forEach((b) => {
@@ -878,28 +1122,28 @@ async function autostartMooc() {
  */
 async function validateAndQuarantine(users) {
   const results = await probeUsers(users);
-  const byName = new Map(results.map((r) => [r.username, r]));
+  const byKey = new Map(results.map((r) => [acctKey(r), r]));
   const good = [];
   const bad = [];
 
   users.forEach((u) => {
-    const r = byName.get(u.username);
+    const r = byKey.get(acctKey(u));
     if (r && r.ok) good.push(u);
     else bad.push({ u, reason: (r && r.reason) || '登录失败' });
   });
 
   if (bad.length) {
-    const badSet = new Set(bad.map((x) => x.u.username));
-    CFG.users = (CFG.users || []).filter((u) => !badSet.has(u.username));
+    const badKeys = new Set(bad.map((x) => acctKey(x.u)));
+    CFG.users = (CFG.users || []).filter((u) => !badKeys.has(acctKey(u)));
     bad.forEach(({ u, reason }) => {
       const item = {
-        base_url: u.base_url,
+        base_url: normBase(u.base_url),
         school_id: Number(u.school_id) || 0,
         username: u.username,
         password: u.password,
         reason,
       };
-      const i = PENDING.findIndex((p) => p.username === u.username);
+      const i = PENDING.findIndex((p) => acctKey(p) === acctKey(item));
       if (i >= 0) PENDING[i] = item;
       else PENDING.push(item);
     });
@@ -937,7 +1181,9 @@ function renderPending() {
   box.innerHTML = PENDING.map((p, i) =>
     '<div class="pending-row">' +
       '<div class="pending-user" title="' + esc(p.username) + '">' + esc(p.username) + '</div>' +
-      '<div class="pending-reason">' + esc(p.reason || '登录失败') + '</div>' +
+      '<div class="pending-reason"><div class="pending-site">' +
+        esc(siteLabel(p.base_url) || normBase(p.base_url) || '未填网站') + '</div>' +
+        esc(p.reason || '登录失败') + '</div>' +
       '<div class="pw-wrap"><input type="password" class="mono" data-pw="' + i + '" placeholder="正确密码">' +
         '<button class="eye" data-peye="' + i + '" title="显示/隐藏">👁</button></div>' +
       '<button class="btn sm primary" data-fix="' + i + '">验证并加入</button>' +
@@ -985,7 +1231,7 @@ async function fixPending(idx, btn) {
 
   try {
     const candidate = {
-      base_url: p.base_url,
+      base_url: normBase(p.base_url),
       school_id: Number(p.school_id) || 0,
       username: p.username,
       password: pass,
@@ -1000,7 +1246,7 @@ async function fixPending(idx, btn) {
       return;
     }
 
-    if (!(CFG.users || []).some((u) => u.username === candidate.username)) {
+    if (!(CFG.users || []).some((u) => acctKey(u) === acctKey(candidate))) {
       CFG.users.push(candidate);
     }
     PENDING.splice(idx, 1);
@@ -1029,14 +1275,26 @@ async function bulkAdd() {
   const list = parseUserList($('bulkUsers').value);
   if (!list.length) return toast('请先填写学号列表', 'err');
 
-  let url = $('bulkSite').value;
-  if (url === '__custom__') {
-    url = ($('customUrl').value || '').trim().replace(/\/+$/, '');
-  }
-  if (!url) return toast('请选择或填写网站地址', 'err');
-  if (!/^https?:\/\/[^\s/]+/.test(url)) return toast('网站地址需以 http:// 或 https:// 开头', 'err');
+  const picked = $('bulkSite').value;
+  const schoolInput = Math.max(0, Number($('bulkSchool').value) || 0);
 
-  const schoolId = Math.max(0, Number($('bulkSchool').value) || 0);
+  let sites;
+  if (picked === '__all__') {
+    // 全部网站：每个学号在网站预设库的每个网站各建一条
+    sites = SITES
+      .map((s) => ({ url: normBase(s.url), school_id: Math.max(0, Number(s.school_id) || 0) }))
+      .filter((s) => s.url);
+    sites = [...new Map(sites.map((s) => [s.url, s])).values()];
+    if (!sites.length) return toast('网站预设库为空，请先添加网站', 'err');
+  } else {
+    let url = picked === '__custom__' ? ($('customUrl').value || '') : picked;
+    url = normBase(url);
+    if (!url) return toast('请选择或填写网站地址', 'err');
+    if (!/^https?:\/\/[^\s/]+/.test(url)) return toast('网站地址需以 http:// 或 https:// 开头', 'err');
+    const preset = SITES.find((s) => normBase(s.url) === url);
+    sites = [{ url, school_id: preset ? Math.max(0, Number(preset.school_id) || 0) : schoolInput }];
+  }
+
   const fixedPass = ($('bulkPass').value || '').trim();
   const rule = ($('bulkRule').value || '').trim();
 
@@ -1044,24 +1302,27 @@ async function bulkAdd() {
   const commonPass = fixedPass || rule;
   if (!commonPass) return toast('请填写密码，或填写「批量密码规则」作为默认密码', 'err');
 
-  // 去重：已在正式列表、待修复区、或本次输入里重复的，都跳过
-  const skipSet = new Set((CFG.users || []).map((u) => u.username));
-  PENDING.forEach((p) => skipSet.add(p.username));
+  // 去重只看正式列表：待修复账号允许用修正后的密码重新批量验证
+  const existing = new Set((CFG.users || []).map(acctKey));
   const candidates = [];
   let skipped = 0;
 
   list.forEach((username) => {
-    if (skipSet.has(username)) { skipped++; return; }
-    skipSet.add(username);
-    candidates.push({
-      base_url: url,
-      school_id: schoolId,
-      username: username,
-      password: commonPass,
+    sites.forEach((s) => {
+      const c = {
+        base_url: s.url,
+        school_id: s.school_id,
+        username: username,
+        password: commonPass,
+      };
+      const k = acctKey(c);
+      if (existing.has(k)) { skipped++; return; }
+      existing.add(k);
+      candidates.push(c);
     });
   });
 
-  if (!candidates.length) return toast('这些学号都已经在列表里了', 'err');
+  if (!candidates.length) return toast('这些学号在所选的网站上都已经添加过了', 'err');
 
   const btn = $('btnBulkAdd');
   const label = btn.textContent;
@@ -1071,22 +1332,25 @@ async function bulkAdd() {
   try {
     // 边加边验：只有登录通过的才写进配置，否则刷课程序会整体退出
     const results = await probeUsers(candidates);
-    const byName = new Map(results.map((r) => [r.username, r]));
+    const byKey = new Map(results.map((r) => [acctKey(r), r]));
     const good = [];
     const bad = [];
 
     candidates.forEach((c) => {
-      const r = byName.get(c.username);
+      const r = byKey.get(acctKey(c));
       if (r && r.ok) good.push(c);
       else bad.push(Object.assign({}, c, { reason: (r && r.reason) || '登录失败' }));
     });
 
     if (good.length) CFG.users.push(...good);
+    const candKeys = new Set(candidates.map(acctKey));
+    const nextPending = PENDING.filter((p) => !candKeys.has(acctKey(p)));
     bad.forEach((b) => {
-      const i = PENDING.findIndex((p) => p.username === b.username);
-      if (i >= 0) PENDING[i] = b;
-      else PENDING.push(b);
+      const i = nextPending.findIndex((p) => acctKey(p) === acctKey(b));
+      if (i >= 0) nextPending[i] = b;
+      else nextPending.push(b);
     });
+    PENDING = nextPending;
 
     renderUsers();
     renderPending();
@@ -1098,11 +1362,13 @@ async function bulkAdd() {
     }
 
     if (!bad.length) {
-      toast('已添加 ' + good.length + ' 个账号，全部校验通过，正在刷课' +
-        (skipped ? '（跳过 ' + skipped + ' 个重复）' : ''), 'ok');
+      toast('已添加 ' + good.length + ' 条账号' +
+        (sites.length > 1 ? '（' + sites.length + ' 个网站）' : '') +
+        '，全部校验通过，正在刷课' +
+        (skipped ? '（跳过 ' + skipped + ' 条已存在的）' : ''), 'ok');
       $('bulkUsers').value = '';
     } else {
-      toast('成功 ' + good.length + ' 个已开始刷课；' + bad.length + ' 个密码不正确，已放入「待修复账号」', 'err');
+      toast('成功 ' + good.length + ' 条已开始刷课；' + bad.length + ' 条登录失败，已放入「待修复账号」', 'err');
       if (good.length) $('bulkUsers').value = '';
       $('pendingCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -1118,9 +1384,9 @@ async function bulkAdd() {
 /** 账号列表指纹：用于判断配置有没有真的变，变了才需要重启刷课 */
 function usersFingerprint(users) {
   return JSON.stringify((users || []).map((u) => [
-    String(u.base_url || ''),
+    normBase(u.base_url),
     Number(u.school_id) || 0,
-    String(u.username || ''),
+    String(u.username || '').trim(),
     String(u.password || ''),
   ]));
 }
@@ -1131,6 +1397,20 @@ async function save() {
   CFG.users = (CFG.users || []).filter((u) => String(u.username || '').trim() !== '');
   const dropped = rawCount - CFG.users.length;
   const dropNote = dropped ? '（已忽略 ' + dropped + ' 个未填学号的空行）' : '';
+
+  // 保存前把粘贴的课程页地址统一收敛成网站根地址
+  CFG.users.forEach((u) => { u.base_url = normBase(u.base_url); });
+
+  const noUrl = CFG.users.filter((u) => !u.base_url);
+  const noPass = CFG.users.filter((u) => String(u.password || '') === '');
+  if (noUrl.length || noPass.length) {
+    const lines = [];
+    if (noUrl.length) lines.push('· 缺网站地址：' + noUrl.map((u) => u.username).join('、'));
+    if (noPass.length) lines.push('· 缺密码：' + noPass.map((u) => u.username).join('、'));
+    $('warnBox').innerHTML = '<div class="warn-box">以下账号信息不完整，请补全后再保存：\n' + lines.join('\n') + '</div>';
+    toast('有账号信息不完整，请按提示补全', 'err');
+    return;
+  }
 
   // 与「上次保存时的快照」比较，判断账号是否真的有增删改
   const changed = usersFingerprint(CFG.users) !== SAVED_FP;
@@ -1166,6 +1446,7 @@ let PROG = null;              // /api/progress：日志里的学习进度
 let STATUS_INFO = null;       // /api/status：平台考试/作业状态（服务端内存快照）
 let RENDER_KEY = '';          // 数据没变就不重画，避免进度条反复闪
 const OPEN_ACC = new Set();   // 记住哪些学号是展开的
+const OPEN_SITES = new Set(); // username\n网站根地址：记住展开到课程列表的网站
 const EXAM_SEEN = new Map();  // username|base|node|exam -> 上次是否已交卷
 let examSeenInit = false;
 let lastEvent = '';
@@ -1373,6 +1654,26 @@ function buildRows() {
     .map((n) => ({ username: n, log: logMap.get(n) || null, platforms: stMap.get(n) || [] }));
 }
 
+/** 平台的课程 EndDate；只写到天时按当天 23:59:59 截止，解析不了就当没有结束时间 */
+function courseEndMs(c) {
+  const s = String((c && c.endDate) || '').trim();
+  if (!s) return NaN;
+  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+  if (!m || +m[1] < 2000) return NaN;
+  return new Date(+m[1], +m[2] - 1, +m[3],
+    m[4] != null ? +m[4] : 23, m[5] != null ? +m[5] : 59, m[6] != null ? +m[6] : 59).getTime();
+}
+
+function courseExpired(c) {
+  const t = courseEndMs(c);
+  return !Number.isNaN(t) && t < Date.now();
+}
+
+/** 已超过学习截止时间的课程不再显示 */
+function liveCourses(p) {
+  return ((p && p.courses) || []).filter((c) => !courseExpired(c));
+}
+
 function accSummary(r) {
   const t = {
     exams: 0, pending: 0, done: 0, topics: 0,
@@ -1381,17 +1682,24 @@ function accSummary(r) {
   };
   (r.platforms || []).forEach((p) => {
     if (!p || p.pending) return;
-    if (p.ok) t.ok++; else t.fail++;
-    const x = p.summary || {};
-    t.exams += x.exams || 0;
-    t.pending += x.examsPending || 0;
-    t.done += x.examsDone || 0;
-    t.topics += x.pendingTopics || 0;
-    t.works += x.works || 0;
-    t.wPending += x.worksPending || 0;
-    t.wUnknown += x.worksUnknown || 0;
-    t.courseCount += x.courseCount || 0;
-    t.courseDone += x.courseDone || 0;
+    if (!p.ok) { t.fail++; return; }
+    t.ok++;
+    liveCourses(p).forEach((c) => {
+      t.courseCount++;
+      if ((Number(c.percent) || 0) >= 100) t.courseDone++;
+      (c.exams || []).forEach((e) => {
+        if (!e || e.ended || e.missing || e.error) return;
+        t.exams++;
+        if (e.finished) t.done++;
+        else { t.pending++; t.topics += e.topicNumber || 0; }
+      });
+      (c.works || []).forEach((w) => {
+        if (!w || w.ended) return;
+        t.works++;
+        if (w.finished === false) t.wPending++;
+        else if (w.finished !== true) t.wUnknown++;
+      });
+    });
   });
   return t;
 }
@@ -1400,7 +1708,7 @@ function accSummary(r) {
 function platformCourses(r) {
   const cs = [];
   (r.platforms || []).forEach((p) => {
-    if (p && p.ok) (p.courses || []).forEach((c) => cs.push(c));
+    if (p && p.ok) liveCourses(p).forEach((c) => cs.push(c));
   });
   return cs;
 }
@@ -1446,7 +1754,7 @@ function pendingExams(r) {
   const out = [];
   (r.platforms || []).forEach((p) => {
     if (!p || !p.ok) return;
-    (p.courses || []).forEach((c) => {
+    liveCourses(p).forEach((c) => {
       (c.exams || []).forEach((e) => {
         if (e && !e.missing && !e.error && e.finished === false) {
           out.push({ platform: p, course: c.name, exam: e });
@@ -1586,56 +1894,68 @@ function workChip(username, platform, course) {
   }).join('');
 }
 
-function platformBlock(username, p, preferName) {
-  const host = '<span class="pf-url" title="' + esc(p.base_url || '') + '">' + esc(shortUrl(p.base_url)) + '</span>';
+function siteKey(username, p) {
+  return String(username) + '\n' + normBase(p && p.base_url);
+}
+
+/** 一个网站：先折叠，点开后才显示该网站下还在学习时间内的课程 */
+function platformBlock(username, p) {
+  const preset = siteLabel(p.base_url);
+  const hostname = shortUrl(p.base_url);
+  const label = preset || hostname || '未填网站';
+  const site = '<span class="pf-site" title="' + esc(p.base_url || '') + '">' + esc(label) + '</span>';
+  const host = preset
+    ? '<span class="pf-url" title="' + esc(p.base_url || '') + '">' + esc(hostname) + '</span>'
+    : '';
 
   if (p.pending) {
-    return '<div class="pf-block"><div class="prog-pf-head">' + host
+    return '<div class="pf-block"><div class="prog-pf-head">' + site + host
       + '<span class="pf-note">首次扫描中…</span></div></div>';
   }
   if (!p.ok) {
-    return '<div class="pf-block"><div class="prog-pf-head">' + host
+    return '<div class="pf-block"><div class="prog-pf-head">' + site + host
       + '<span class="pf-note err">扫描失败：' + esc(p.error || '未知错误') + '</span>'
       + '<span class="pf-pct"><button class="btn sm" data-rescan="1">重试</button></span></div></div>';
   }
 
-  const cs = (p.courses || []).slice();
-  // 优先显示日志里正在刷的那门，其次进度最低的未完成课
-  const cur = (preferName && cs.find((c) => c.name === preferName))
-    || cs.filter((c) => (Number(c.percent) || 0) < 100).sort((a, b) => a.percent - b.percent)[0]
-    || cs[0] || null;
+  const all = p.courses || [];
+  const cs = liveCourses(p);
+  const skipped = all.length - cs.length;
+  const doneN = cs.filter((c) => (Number(c.percent) || 0) >= 100).length;
+  const open = cs.length > 0 && OPEN_SITES.has(siteKey(username, p));
 
-  const head = '<div class="prog-pf-head">' + host
-    + '<span class="pf-cur" title="' + esc(cur ? cur.name : '') + '">' + esc(cur ? cur.name : '没有课程') + '</span>'
-    + '<span class="pf-pct">' + (cur ? (Number(cur.percent) || 0) + '%' : '—') + '</span>'
+  const tip = (skipped ? '另有 ' + skipped + ' 门课程已过学习时间，未显示\n' : '')
+    + (cs.length ? '点击展开 / 收起课程' : '没有可以继续刷的课程');
+  const head = '<div class="prog-pf-head"' + (cs.length ? ' data-site-toggle="1"' : '')
+    + ' title="' + esc(tip) + '">'
+    + (cs.length ? '<span class="pf-caret">▶</span>' : '') + site + host
+    + '<span class="pf-cur">' + (cs.length
+      ? (doneN + ' / ' + cs.length + ' 门课程已刷完')
+      : '没有进行中的课程') + '</span>'
     + '</div>';
 
   const rows = cs.map((c) => {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(c.percent) || 0)));
+    const done = pct >= 100;
     const exams = (c.exams || []).filter((e) => e && !e.missing)
       .sort((a, b) => (a.finished === b.finished ? 0 : (a.finished ? 1 : -1)));
     const chips = exams.map((e) => examChip(username, p, c.name, e)).filter(Boolean);
     const wc = workChip(username, p, c);
     if (wc) chips.push(wc);
-    if (!chips.length) return '';
-    // 只有一个平台只有一门课时，上方标题已经写了课程名，这里不重复
-    const nameCell = cs.length > 1
-      ? '<span class="ex-cname" title="' + esc(c.name + '（进度 ' + (Number(c.percent) || 0) + '%）') + '">'
-        + esc(c.name) + '</span>'
-      : '<span class="ex-cname"></span>';
-    return '<div class="ex-row">' + nameCell
-      + '<div class="ex-chips">' + chips.join('') + '</div></div>';
-  }).filter(Boolean);
+    const courseTip = c.name + (c.endDate ? '\n学习时间至 ' + c.endDate : '');
+    return '<div class="pf-course">' +
+      '<div class="pfc-head">' +
+      '<span class="pfc-name" title="' + esc(courseTip) + '">' + esc(c.name) + '</span>' +
+      '<div class="prog-track"><div class="prog-fill ' + (done ? 'done' : 'doing') + '" style="width:' + pct + '%"></div></div>' +
+      '<span class="prog-pct ' + (done ? 'done' : 'doing') + '">' + pct + '%</span>' +
+      '</div>' +
+      (chips.length ? '<div class="ex-chips">' + chips.join('') + '</div>' : '') +
+      '</div>';
+  });
 
-  const body = rows.length
-    ? rows.join('')
-    : '<div class="ex-empty">这 ' + cs.length + ' 门课里没有考试 / 作业节点</div>';
-
-  const ended = (p.summary && p.summary.ended) || 0;
-  const endedNote = ended
-    ? '<div class="ex-empty">另有 ' + ended + ' 个已结束课程里的考试 / 作业，无需处理</div>'
-    : '';
-
-  return '<div class="pf-block">' + head + body + endedNote + '</div>';
+  const body = cs.length ? '<div class="pf-courses">' + rows.join('') + '</div>' : '';
+  return '<div class="pf-block' + (open ? ' open' : '') + '" data-base="' + esc(normBase(p.base_url)) + '">'
+    + head + body + '</div>';
 }
 
 function rowHtml(r) {
@@ -1645,7 +1965,7 @@ function rowHtml(r) {
   const s = accSummary(r);
   const multi = r.platforms.length > 1;
 
-  const course = info.name || (multi ? '多个平台' : '—');
+  const course = info.name || (multi ? '多个网站' : '—');
   const fin = s.courseCount
     ? ('已完成 ' + s.courseDone + '/' + s.courseCount)
     : ((r.log && r.log.totalCourses)
@@ -1653,7 +1973,7 @@ function rowHtml(r) {
       : '');
 
   let badges = '';
-  if (multi) badges += '<span class="multi">' + r.platforms.length + ' 平台</span>';
+  if (multi) badges += '<span class="multi">' + r.platforms.length + ' 个网站</span>';
 
   if (s.works) {
     const wt = s.works + ' 份作业'
@@ -1687,11 +2007,7 @@ function rowHtml(r) {
       + ' title="平台登录或接口失败，展开看原因">扫描失败 ' + s.fail + '</span>';
   }
 
-  const needBody = r.platforms.some((p) => !p.pending && (!p.ok || (p.courses || []).length));
-  const prefName = (r.log && r.log.course) || '';
-  const blocks = needBody
-    ? r.platforms.map((p) => platformBlock(r.username, p, prefName)).join('')
-    : '';
+  const blocks = (r.platforms || []).map((p) => platformBlock(r.username, p)).join('');
 
   return '<div class="prog-acc' + (OPEN_ACC.has(r.username) ? ' open' : '') + '" data-acc="' + esc(r.username) + '">'
     + '<div class="prog-acc-head">'
@@ -1724,7 +2040,7 @@ function detectChanges(rows) {
 
   rows.forEach((r) => (r.platforms || []).forEach((p) => {
     if (!p || !p.ok) return;
-    (p.courses || []).forEach((c) => (c.exams || []).forEach((e) => {
+    liveCourses(p).forEach((c) => (c.exams || []).forEach((e) => {
       if (!e || e.examId == null || typeof e.finished !== 'boolean') return;
       const k = r.username + '|' + (p.base_url || '') + '|' + e.nodeId + '|' + e.examId;
       now.set(k, e.finished);
@@ -1747,7 +2063,12 @@ function detectChanges(rows) {
 function renderAll() {
   const rows = buildRows();
   // 带 ?expand=1 打开时默认全展开，方便一眼看完所有考试/作业
-  if (/[?&]expand=1(&|$)/.test(location.search)) rows.forEach((r) => OPEN_ACC.add(r.username));
+  if (/[?&]expand=1(&|$)/.test(location.search)) rows.forEach((r) => {
+    OPEN_ACC.add(r.username);
+    r.platforms.forEach((p) => {
+      if (p && p.ok && liveCourses(p).length) OPEN_SITES.add(siteKey(r.username, p));
+    });
+  });
   detectChanges(rows);
 
   const total = rows.length;
@@ -1885,6 +2206,18 @@ function bindList() {
       return;
     }
     if (ev.target.closest('[data-rescan]')) { rescan(); return; }
+
+    const site = ev.target.closest('.prog-pf-head[data-site-toggle]');
+    if (site) {
+      const block = site.parentElement;
+      const accEl = site.closest('.prog-acc');
+      const key = (accEl ? accEl.dataset.acc : '') + '\n' + normBase(block.dataset.base);
+      const open = !block.classList.contains('open');
+      block.classList.toggle('open', open);
+      if (open) OPEN_SITES.add(key);
+      else OPEN_SITES.delete(key);
+      return;
+    }
 
     const head = ev.target.closest('.prog-acc-head');
     if (!head) return;
@@ -2051,7 +2384,7 @@ async function probeAccounts() {
 
     $('warnBox').innerHTML =
       '<div class="warn-box"><b>' + bad.length + ' 个账号合格性不通过，已移入「待修复账号」</b>\n' +
-      bad.map((x) => '· ' + x.u.username + '  →  ' + x.reason).join('\n') +
+      bad.map((x) => '· ' + acctLabel(x.u) + '  →  ' + x.reason).join('\n') +
       '\n\n其余 <b>' + good.length + ' 个账号</b>不受影响，已重新开始刷课。\n' +
       '在下方「待修复账号」里填入正确密码，点「验证并加入」即可自动恢复。</div>';
 
@@ -2080,7 +2413,7 @@ async function startWithCheck() {
       await persistConfig();
       $('warnBox').innerHTML =
         '<div class="warn-box"><b>' + bad.length + ' 个账号无法登录，已隔离</b>（否则刷课程序会立即退出）：\n' +
-        bad.map((x) => '· ' + x.u.username + '  →  ' + x.reason).join('\n') +
+        bad.map((x) => '· ' + acctLabel(x.u) + '  →  ' + x.reason).join('\n') +
         '\n\n正在用其余 ' + good.length + ' 个账号启动…</div>';
     }
 
@@ -2202,9 +2535,10 @@ $('btnAddSite').addEventListener('click', () => {
 });
 
 $('bulkSite').addEventListener('change', () => {
-  const s = SITES.find((x) => x.url === $('bulkSite').value);
-  if (s) $('bulkSchool').value = s.school_id;
-  $('customUrlWrap').style.display = $('bulkSite').value === '__custom__' ? 'block' : 'none';
+  const v = $('bulkSite').value;
+  const s = SITES.find((x) => normBase(x.url) === normBase(v));
+  if (s) $('bulkSchool').value = Number(s.school_id) || 0;
+  $('customUrlWrap').style.display = v === '__custom__' ? 'block' : 'none';
 });
 
 ['gServer','gLimit'].forEach((id) => $(id).addEventListener('input', markDirty));
