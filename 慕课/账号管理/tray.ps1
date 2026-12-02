@@ -7,8 +7,8 @@ param([switch]$StartMooc, [switch]$OpenPage)
 
 $ErrorActionPreference = 'SilentlyContinue'
 
-$root    = Split-Path -Parent $MyInvocation.MyCommand.Path   # C:\刷课\账号管理
-$moocDir = Split-Path -Parent $root                          # C:\刷课
+$root    = Split-Path -Parent $MyInvocation.MyCommand.Path   # 账号管理目录
+$moocDir = Join-Path (Split-Path -Parent $root) '刷课程序'    # 原版刷课程序目录
 $moocExe = Join-Path $moocDir 'aoaostar_mooc.exe'
 $logDir  = Join-Path $root 'logs'
 $port    = 10087
@@ -139,7 +139,7 @@ function Stop-Manager {
   foreach ($c in $conn) { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue }
 }
 
-function Start-Mooc {
+function Start-MoocProcess {
   if (Test-Port $moocPort) { return $true }
   if (-not (Test-Path $moocExe)) { return $false }
   try {
@@ -151,7 +151,13 @@ function Start-Mooc {
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
     [void]$p.Start()
+    return $true
   } catch { return $false }
+}
+
+function Start-Mooc {
+  if (Test-Port $moocPort) { return $true }
+  if (-not (Start-MoocProcess)) { return $false }
 
   for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 250
@@ -287,21 +293,25 @@ $script:moocDown = $null   # 刷课程序开始失联的时刻，用于宽限期
 $okNode = Start-Manager
 if ($okNode) { $ni.Text = '刷课管理器 · 运行中' } else { $ni.Text = '刷课管理器 · 启动失败' }
 
-# 指定 -StartMooc 时顺带把刷课程序拉起来（它是托盘的子进程，不依赖管理服务）
-if ($StartMooc -and -not (Test-Port $moocPort)) { [void](Start-Mooc) }
+# 管理页先打开，不等刷课程序；刷课启动慢时不拖住页面
+if ($OpenPage -and $okNode) { Open-ManagerPage }
+
+# 指定 -StartMooc 时只把刷课进程拉起来，等待和守护交给主循环
+$moocLaunched = $false
+if ($StartMooc -and -not (Test-Port $moocPort)) {
+  $moocLaunched = Start-MoocProcess
+}
 
 $moocAlive = Test-Port $moocPort
 # moocWant 表示"用户希望刷课在跑"，用于区分正常状态和意外退出
-$script:moocWant = $moocAlive
+$script:moocWant = $moocAlive -or $moocLaunched
 $tipText = '管理服务已就绪'
 if ($okNode) {
   if ($moocAlive) { $tipText = "管理服务已就绪，刷课程序正在运行`n点击图标打开页面" }
+  elseif ($moocLaunched) { $tipText = "管理服务已就绪，刷课程序正在启动`n点击图标打开页面" }
   else { $tipText = "管理服务已就绪（刷课程序未启动）`n右键可启动刷课" }
 }
 Show-Balloon '刷课管理器' $tipText 'Info'
-
-# 从「启动助手」进入时自动打开管理页面；若服务没起来就不打开空白页
-if ($OpenPage -and $okNode) { Open-ManagerPage }
 
 # ---------------------------------------------------------------- 主循环
 while ($script:running) {

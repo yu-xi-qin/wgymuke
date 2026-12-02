@@ -12,12 +12,13 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const answerer = require('./answerer');
 
-const ROOT = path.resolve(__dirname, '..');       // C:\刷课
-const CONFIG_PATH = path.join(ROOT, 'config.json');
-const SITES_PATH = path.join(ROOT, 'sites.json');
+const ROOT = path.resolve(__dirname, '..');       // 刷课-分享版根目录
+const CORE = path.join(ROOT, '刷课程序');          // 原版刷课程序目录
+const CONFIG_PATH = path.join(CORE, 'config.json');
+const SITES_PATH = path.join(CORE, 'sites.json');
 const PENDING_PATH = path.join(ROOT, 'pending.json');   // 待修复账号（登录失败的）
-const LOG_PATH = path.join(ROOT, 'logs', 'aoaostar.log');
-const EXE = path.join(ROOT, 'aoaostar_mooc.exe');
+const LOG_PATH = path.join(CORE, 'logs', 'aoaostar.log');
+const EXE = path.join(CORE, 'aoaostar_mooc.exe');
 const PORT = 10087;
 const HOST = '127.0.0.1';
 
@@ -113,7 +114,7 @@ async function startMoocProcess() {
 
   try {
     const child = spawn(EXE, [], {
-      cwd: ROOT,
+      cwd: CORE,
       detached: true,
       stdio: 'ignore',
       windowsHide: true,
