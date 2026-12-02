@@ -1,1 +1,0 @@
-taskkill /f /im aoaostar_mooc.exe
