@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刷课配置管理器</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel-2: #fbfbfd;
+    --text: #1c1e21;
+    --text-2: #6b7079;
+    --text-3: #9aa0a8;
+    --border: #e3e5e9;
+    --border-2: #d0d4da;
+    --accent: #534ab7;
+    --accent-soft: #eeedfe;
+    --accent-text: #3c3489;
+    --green: #0f6e56;
+    --green-soft: #e1f5ee;
+    --red: #a32d2d;
+    --red-soft: #fcebeb;
+    --amber: #854f0b;
+    --amber-soft: #faeeda;
+    --radius: 12px;
+    --mono: ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16171a;
+      --panel: #1e2024;
+      --panel-2: #24262b;
+      --text: #e8eaed;
+      --text-2: #a4aab3;
+      --text-3: #737981;
+      --border: #31343a;
+      --border-2: #3d4148;
+      --accent: #7f77dd;
+      --accent-soft: #2a2740;
+      --accent-text: #cecbf6;
+      --green: #5dcaa5;
+      --green-soft: #14342b;
+      --red: #f09595;
+      --red-soft: #3a1e1e;
+      --amber: #ef9f27;
+      --amber-soft: #3a2a12;
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 24px 20px 80px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+
+  header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  h1 { font-size: 20px; font-weight: 500; letter-spacing: .2px; }
+  .sub { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+  .path { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+
+  .statusbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .dot.on { background: #2ea043; box-shadow: 0 0 0 3px rgba(46,160,67,.16); }
+  .dot.off { background: #e5534b; box-shadow: 0 0 0 3px rgba(229,83,75,.16); }
+  .status-text { font-size: 13px; }
+  .spacer { flex: 1; }
+  .mooc-hint {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(46,160,67,.08); border: 1px solid rgba(46,160,67,.35);
+    border-radius: var(--radius); padding: 9px 12px; margin: -8px 0 18px;
+    font-size: 12.5px; color: var(--text-2);
+  }
+
+  .grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 15px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .card .hint { color: var(--text-2); font-size: 12.5px; margin-bottom: 14px; }
+
+  .btn {
+    border: 1px solid var(--border-2); background: var(--panel-2); color: var(--text);
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    font-family: inherit; transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { opacity: .88; background: var(--accent); color: #fff; }
+  .btn.danger:hover { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border-2);
+    border-radius: 8px; background: var(--panel-2); color: var(--text);
+    font-family: inherit; font-size: 13px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input.mono { font-family: var(--mono); }
+  textarea { resize: vertical; min-height: 84px; font-family: var(--mono); font-size: 12.5px; }
+  label { display: block; font-size: 12.5px; color: var(--text-2); margin-bottom: 5px; }
+  .field { margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row > .field { flex: 1; min-width: 130px; margin-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-weight: 500; color: var(--text-2); font-size: 12.5px;
+    padding: 7px 8px; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--panel-2); }
+  td input, td select { padding: 5px 7px; font-size: 12.5px; }
+  .idx { color: var(--text-3); font-family: var(--mono); font-size: 12px; width: 30px; }
+  .user-cell { display: flex; align-items: center; gap: 5px; }
+  .user-cell input { min-width: 0; }
+  .site-name { margin-top: 3px; font-size: 11px; color: var(--text-3); line-height: 1.2; }
+  /* 同一学号的多网站账号：折叠成一组 */
+  .group-head { cursor: pointer; background: var(--panel-2); }
+  .group-head:hover { background: var(--hover, rgba(128,128,128,.1)); }
+  .group-head .caret {
+    flex: 0 0 auto; width: 10px; text-align: center; font-size: 10px;
+    color: var(--text-3); transition: transform .2s ease;
+  }
+  .group-head.open .caret { transform: rotate(90deg); }
+  .group-sites {
+    font-size: 12px; color: var(--text-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  tr.group-child > td { padding: 4px 8px 4px 14px; }
+  .site-row {
+    display: grid; grid-template-columns: 84px minmax(0, 1fr) 104px 66px 26px;
+    gap: 8px; align-items: center;
+  }
+  .site-badge {
+    font-size: 11px; color: var(--text-2); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .site-row input { padding: 4px 6px; font-size: 12px; }
+  .site-row .pw-wrap input { padding-right: 26px; }
+  .site-row .icon-btn { padding: 2px; }
+  .site-row .eye { right: 2px; font-size: 11px; }
+  .pw-wrap { position: relative; display: flex; }
+  .pw-wrap input { padding-right: 30px; }
+  .eye {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    border: none; background: none; cursor: pointer; color: var(--text-3);
+    font-size: 12px; padding: 3px 5px; line-height: 1;
+  }
+  .eye:hover { color: var(--accent); }
+  .icon-btn {
+    border: none; background: none; cursor: pointer; color: var(--text-3);
+    padding: 3px 5px; border-radius: 5px; font-size: 14px; line-height: 1;
+  }
+  .icon-btn:hover { background: var(--red-soft); color: var(--red); }
+
+  .tag {
+    display: inline-block; padding: 1px 7px; border-radius: 20px; font-size: 11.5px;
+    background: var(--accent-soft); color: var(--accent-text); font-family: var(--mono);
+  }
+  .empty { color: var(--text-3); text-align: center; padding: 26px 10px; font-size: 13px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(80px);
+    background: var(--panel); border: 1px solid var(--border-2); color: var(--text);
+    padding: 11px 20px; border-radius: 10px; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.16);
+    transition: transform .22s ease; max-width: 84vw; z-index: 99;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--red); color: var(--red); }
+  .toast.ok { border-color: var(--green); color: var(--green); }
+
+  .logbox {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; height: 260px; overflow-y: auto; font-family: var(--mono);
+    font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-all;
+  }
+  .note {
+    background: var(--amber-soft); border-left: 3px solid var(--amber);
+    padding: 9px 12px; border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--text);
+    margin-bottom: 14px;
+  }
+  .note b { color: var(--amber); font-weight: 500; }
+  .warn-box {
+    background: var(--red-soft); border-left: 3px solid var(--red);
+    padding: 9px 12px; border-radius: 0 8px 8px 0; font-size: 12.5px;
+    margin-bottom: 14px; white-space: pre-wrap;
+  }
+
+  /* ---------------- 待修复账号（登录失败） ---------------- */
+  .pending-row {
+    display: grid;
+    grid-template-columns: 104px 1fr 156px auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .pending-row:last-child { border-bottom: none; }
+  .pending-user {
+    font-family: var(--mono); font-size: 13px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pending-reason { font-size: 12px; color: #e5534b; }
+  .tag.warn { background: rgba(229,83,75,.14); color: #e5534b; }
+  .card.pending-card { border-left: 3px solid #e5534b; }
+  .pending-site { font-size: 11.5px; color: var(--text-3); font-family: var(--mono); margin-bottom: 2px; }
+
+  /* ---------------- 学习进度面板 ---------------- */
+  .prog-list { display: flex; flex-direction: column; }
+  .prog-row {
+    display: grid;
+    grid-template-columns: 116px 1fr 54px;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .prog-row:last-child { border-bottom: none; }
+  .prog-user {
+    font-family: var(--mono); font-size: 13px; color: var(--text);
+    letter-spacing: .2px; white-space: nowrap;
+  }
+  .prog-user small { display: block; font-family: inherit; font-size: 11px; color: var(--text-3); }
+  .prog-mid { min-width: 0; }
+  .prog-course {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--text-2); margin-bottom: 5px;
+  }
+  .prog-course .pn {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hw {
+    flex: 0 0 auto; font-size: 10.5px; line-height: 1; padding: 3px 6px;
+    border-radius: 4px; border: 1px solid var(--border);
+    color: var(--text-3); white-space: nowrap; cursor: help;
+  }
+  .hw.has {
+    color: #d29922; border-color: rgba(210,153,34,.45);
+    background: rgba(210,153,34,.12);
+  }
+
+  /* 考试未交卷：红色可点击，直接进入平台考试页 */
+  .hw.exam {
+    color: #e5534b; border-color: rgba(229,83,75,.5);
+    background: rgba(229,83,75,.12); cursor: pointer;
+    font-weight: 600; letter-spacing: .2px;
+  }
+  .hw.exam:hover {
+    background: rgba(229,83,75,.22); border-color: rgba(229,83,75,.75);
+  }
+  /* 考试已交卷：灰绿，不可点 */
+  .hw.exam-done {
+    color: #2ea043; border-color: rgba(46,160,67,.4);
+    background: rgba(46,160,67,.1);
+  }
+  /* 作业未交：蓝色可点击，进入作业答题页 */
+  .hw.work {
+    color: #2f6feb; border-color: rgba(47,111,235,.5);
+    background: rgba(47,111,235,.12); cursor: pointer;
+    font-weight: 600; letter-spacing: .2px;
+  }
+  .hw.work:hover {
+    background: rgba(47,111,235,.22); border-color: rgba(47,111,235,.75);
+  }
+  /* 作业旁的单独 AI 作答/重答按钮 */
+  .btn-ans {
+    flex: 0 0 auto; font-size: 10.5px; line-height: 1; padding: 3px 7px;
+    border-radius: 4px; border: 1px solid rgba(47,111,235,.5);
+    background: rgba(47,111,235,.12); color: #2f6feb;
+    cursor: pointer; white-space: nowrap; font-family: inherit;
+  }
+  .btn-ans:hover { background: rgba(47,111,235,.22); }
+  .btn-ans:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------------- 自动写作业面板 ---------------- */
+  .ans-current { font-size: 12.5px; color: var(--accent-text); min-height: 18px; margin-top: 8px; }
+  .ans-log {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.55;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; margin-top: 8px;
+    max-height: 170px; overflow: auto; white-space: pre-wrap; color: var(--text-2);
+  }
+  .ans-state { font-size: 12.5px; color: var(--text-2); }
+  .ans-state b { color: var(--text); font-weight: 500; }
+  .tag.live { color: var(--green); border-color: var(--green); }
+  .prog-track {
+    height: 7px; border-radius: 4px; background: var(--border);
+    overflow: hidden; position: relative;
+  }
+  .prog-fill {
+    height: 100%; border-radius: 4px; width: 0;
+    transition: width .5s ease, background-color .3s ease;
+  }
+  .prog-fill.doing { background: #e5534b; }
+  .prog-fill.done { background: #2ea043; }
+  .prog-node {
+    font-size: 11px; color: var(--text-3); margin-top: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .prog-pct {
+    font-family: var(--mono); font-size: 13px; text-align: right;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .prog-pct.done { color: #2ea043; }
+  .prog-pct.doing { color: #e5534b; }
+
+  /* 账号 → 多平台展开 */
+  .prog-acc { border-bottom: 1px solid var(--border); }
+  .prog-acc:last-child { border-bottom: none; }
+  .prog-acc-head {
+    display: grid; grid-template-columns: 116px 1fr 54px;
+    align-items: center; gap: 14px; padding: 9px 0; cursor: pointer;
+    user-select: none;
+  }
+  .prog-acc-head:hover { background: var(--hover, rgba(128,128,128,.06)); }
+  .prog-user .caret {
+    display: inline-block; margin-right: 4px; font-size: 10px; color: var(--text-3);
+    transition: transform .2s ease; width: 10px; text-align: center;
+  }
+  .prog-acc.open .caret { transform: rotate(90deg); }
+  .prog-course .multi {
+    display: inline-block; font-size: 10px; color: #d29922;
+    background: rgba(210,153,34,.12); border: 1px solid rgba(210,153,34,.4);
+    border-radius: 3px; padding: 0 5px; line-height: 14px;
+  }
+  .prog-platforms { display: none; }
+  .prog-acc.open .prog-platforms { display: block; }
+  .prog-pf {
+    display: grid; grid-template-columns: 116px 1fr 54px;
+    align-items: center; gap: 14px; padding: 7px 0 7px 14px;
+    border-top: 1px dashed var(--border);
+  }
+  .prog-pf .pf-url {
+    font-size: 11px; color: var(--text-3); font-family: var(--mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .prog-sum {
+    display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--text-2); margin-bottom: 12px;
+  }
+  .prog-sum b { color: var(--text); font-weight: 500; }
+  .legend { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .legend i.g { background: #2ea043; }
+  .legend i.r { background: #e5534b; }
+
+  /* ---------------- 考试 / 作业实时状态 ---------------- */
+  .scan-time {
+    font-size: 11.5px; color: var(--text-3); font-family: var(--mono);
+    margin-left: auto; white-space: nowrap;
+  }
+  .scan-time.live { color: var(--accent-text); }
+  .ex-sum { font-size: 12.5px; color: var(--text-2); width: 100%; }
+  .ex-sum b { color: var(--text); font-weight: 500; }
+  .ex-sum b.red { color: #e5534b; }
+  .evt-line { font-size: 12px; color: var(--text-3); margin: -2px 0 10px; }
+  .evt-line b { color: var(--accent-text); font-weight: 500; }
+
+  .pf-block { border-top: 1px dashed var(--border); }
+  .prog-pf-head {
+    display: flex; align-items: center; gap: 10px; font-size: 12px;
+    padding: 8px 6px 8px 14px;
+  }
+  .prog-pf-head[data-site-toggle] { cursor: pointer; user-select: none; }
+  .prog-pf-head[data-site-toggle]:hover { background: var(--hover, rgba(128,128,128,.06)); }
+  .pf-caret {
+    flex: none; width: 10px; text-align: center; font-size: 10px;
+    color: var(--text-3); transition: transform .2s ease;
+  }
+  .pf-block.open > .prog-pf-head .pf-caret { transform: rotate(90deg); }
+  .pf-site {
+    flex: none; color: var(--text); font-weight: 500; max-width: 170px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pf-courses { display: none; padding-left: 24px; padding-bottom: 4px; }
+  .pf-block.open > .pf-courses { display: block; }
+  .pf-courses > .pf-course:first-child { border-top: none; }
+  .pf-url {
+    font-family: var(--mono); font-size: 11px; color: var(--text-3); flex: none;
+    max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pf-cur {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text-2);
+  }
+  .pf-pct { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+  .pf-note { font-size: 11.5px; color: var(--text-3); }
+  .pf-note.err { color: #e5534b; }
+
+  /* 展开后的每门课程：课程名 + 进度条 + 百分比 */
+  .pf-course { padding: 7px 0 3px; border-top: 1px dashed var(--border); }
+  .pfc-head {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(80px, 1fr) 46px;
+    gap: 10px; align-items: center;
+  }
+  .pfc-name {
+    font-size: 11.5px; color: var(--text-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pf-course .prog-track { height: 6px; }
+  .pf-course .prog-pct { font-size: 12px; }
+  .pf-course .ex-chips { margin-top: 5px; }
+  .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ex-empty { font-size: 11.5px; color: var(--text-3); padding: 4px 0 4px 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>刷课配置管理器</h1>
+      <div class="sub">可视化维护 <code>config.json</code> 与网站预设库</div>
+    </div>
+    <div class="path" id="cfgPath">加载中…</div>
+  </header>
+
+  <div class="card" style="margin-bottom:18px">
+    <h2>学习进度与考试
+      <span class="tag" id="progBadge">—</span>
+      <span class="scan-time" id="scanTime">等待首次扫描…</span>
+      <button class="btn sm" id="btnProgRefresh">立即刷新</button>
+    </h2>
+    <div class="prog-sum">
+      <span>已刷完 <b id="progDone">0</b> / <b id="progTotal">0</b> 个账号</span>
+      <span class="legend"><i class="g"></i>已刷完</span>
+      <span class="legend"><i class="r"></i>未刷完</span>
+      <span class="ex-sum" id="exSum"></span>
+    </div>
+    <div class="evt-line" id="evtLine"></div>
+    <div class="prog-list" id="progList"></div>
+    <div class="empty" id="progEmpty">暂无进度数据，启动刷课程序后自动显示</div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h2>自动答题（作业 + 考试，AI 作答）
+      <span class="tag" id="ansBadge">未配置</span>
+    </h2>
+    <div class="hint">
+      填写你自己的 AI 接口（OpenAI 兼容或 Anthropic），保存在本机 <code>ai.json</code>。
+      「开始自动写作业」现在会先做作业，再自动作答未完成的期末考试并交卷：考试优先复用同平台已有满分答卷，
+      没有满分参考时由 AI 作答（不保证满分）；考试多数只有 1 次机会，交卷后不能重考，
+      点开始时如果检测到待考考试，会先弹窗列出并确认。作业/考试标签旁的「AI作答 / AI重答 / AI续答」仍可单独处理一份：
+      作业会显示每次得分，有满分记录时对照满分答案重答，没有时由 AI 重做；考试会接着答完并自动交卷。
+      做题过程不弹出答题界面，只在这里汇报进度。
+      温度保持 0 时重答会得到和上次一样的答案；想换答案就把温度调到 0.7 左右再点重答（可能改对，也可能改错）。
+    </div>
+    <div class="row">
+      <div class="field" style="flex:2">
+        <label for="aiEndpoint">接口地址</label>
+        <input id="aiEndpoint" class="mono" type="text" placeholder="https://api.deepseek.com/v1 或 https://dashscope.aliyuncs.com/apps/anthropic">
+      </div>
+      <div class="field" style="max-width:230px">
+        <label for="aiModel">模型</label>
+        <input id="aiModel" class="mono" type="text" placeholder="如 deepseek-chat / qwen-plus">
+      </div>
+      <div class="field" style="flex:0 0 104px" title="0 最稳定（重答结果不变）；调高（如 0.7）让每次重答的答案有变化，但也可能把原来对的题改错">
+        <label for="aiTemp">温度</label>
+        <input id="aiTemp" class="mono" type="number" min="0" max="2" step="0.1" placeholder="0">
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:2">
+        <label for="aiKey">API Key</label>
+        <input id="aiKey" class="mono" type="password" placeholder="留空则沿用已保存的 Key" autocomplete="off">
+      </div>
+      <div class="field" style="flex:0 0 auto">
+        <label>&nbsp;</label>
+        <button class="btn" id="btnAiSave">保存设置</button>
+      </div>
+      <div class="field" style="flex:0 0 auto">
+        <label>&nbsp;</label>
+        <button class="btn" id="btnAiTest">测试连接</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px;align-items:center">
+      <button class="btn primary" id="btnAnswerStart">开始自动答题（作业+考试）</button>
+      <button class="btn danger" id="btnAnswerStop" disabled>停止</button>
+      <span class="ans-state" id="ansState">未运行</span>
+    </div>
+    <div class="ans-current" id="ansCurrent"></div>
+    <div class="ans-log" id="ansLog">暂无运行记录</div>
+  </div>
+
+  <div class="statusbar">
+    <span class="dot" id="dot"></span>
+    <span class="status-text" id="moocText">正在检测刷课程序状态…</span>
+    <span class="spacer"></span>
+    <button class="btn" id="btnStart">启动刷课程序</button>
+    <button class="btn danger" id="btnStop">停止刷课程序</button>
+  </div>
+  <div class="mooc-hint" id="moocHint" style="display:none">
+    <span>刷课已启动，实时日志：</span>
+    <button class="btn sm" id="moocHintLog">查看实时日志</button>
+    <span>（日志会在这里展开，可随时关闭）</span>
+  </div>
+
+  <div class="grid">
+    <div>
+      <!-- 批量添加 -->
+      <div class="card">
+        <h2>批量添加账号</h2>
+        <div class="hint">粘贴多个学号（每行一个，也支持空格/逗号分隔），选择网站后一键生成账号。同一学号可以在不同网站各加一条，会同时刷课。</div>
+
+        <div class="field">
+          <label for="bulkUsers">学号列表</label>
+          <textarea id="bulkUsers" placeholder="例如：20240001&#10;20240002&#10;20240003"></textarea>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="bulkSite">网站</label>
+            <select id="bulkSite"></select>
+          </div>
+          <div class="field" style="max-width:110px">
+            <label for="bulkSchool">学校 ID</label>
+            <input id="bulkSchool" class="mono" type="number" value="0" min="0">
+          </div>
+        </div>
+
+        <div class="field" id="customUrlWrap" style="display:none;margin-top:12px">
+          <label for="customUrl">自定义网站地址</label>
+          <input id="customUrl" class="mono" type="text" placeholder="https://example.edu.cn">
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <div class="field">
+            <label for="bulkPass">密码（可选，留空则用右侧默认密码）</label>
+            <input id="bulkPass" type="text" placeholder="留空即可">
+          </div>
+          <div class="field" style="max-width:180px">
+            <label for="bulkRule">批量密码规则</label>
+            <input id="bulkRule" class="mono" type="text" placeholder="默认密码（可选）">
+          </div>
+          <div class="field" style="flex:0 0 auto">
+            <label>&nbsp;</label>
+            <button class="btn primary" id="btnBulkAdd">添加</button>
+          </div>
+        </div>
+
+        <div class="hint" style="margin-top:12px;margin-bottom:0">
+          密码留空时，所有账号统一使用「批量密码规则」中填写的原始密码；若在左侧「密码」框中填写，则优先使用该值。同一网站下重复的学号会自动跳过。
+        </div>
+      </div>
+
+      <!-- 全局设置 -->
+      <div class="card">
+        <h2>全局设置</h2>
+        <div class="hint">控制 Web 面板端口与并发协程数量。</div>
+        <div class="row">
+          <div class="field">
+            <label for="gServer">服务端口</label>
+            <input id="gServer" class="mono" type="text" placeholder=":10086">
+          </div>
+          <div class="field" style="max-width:150px">
+            <label for="gLimit">并发协程数</label>
+            <input id="gLimit" class="mono" type="number" min="1" max="9999">
+          </div>
+        </div>
+      </div>
+
+      <!-- 网站库 -->
+      <div class="card">
+        <h2>网站预设库</h2>
+        <div class="hint">保存常用学习平台，添加账号时可直接选用（粘贴课程页地址也可以，会自动取网站根地址）。数据存于 <code>sites.json</code>。</div>
+        <div class="row">
+          <div class="field">
+            <label for="sName">名称</label>
+            <input id="sName" type="text" placeholder="如：星湖学院">
+          </div>
+          <div class="field">
+            <label for="sUrl">网站地址</label>
+            <input id="sUrl" class="mono" type="text" placeholder="https://example.com">
+          </div>
+          <div class="field" style="max-width:100px">
+            <label for="sSchool">学校 ID</label>
+            <input id="sSchool" class="mono" type="number" value="0" min="0">
+          </div>
+          <div class="field" style="flex:0 0 auto">
+            <label>&nbsp;</label>
+            <button class="btn" id="btnAddSite">添加</button>
+          </div>
+        </div>
+        <table style="margin-top:14px">
+          <thead><tr><th>名称</th><th>网站地址</th><th style="width:90px">学校 ID</th><th style="width:120px"></th></tr></thead>
+          <tbody id="sitesBody"></tbody>
+        </table>
+        <div class="empty" id="sitesEmpty">还没有预设网站，先在上面添加一个吧</div>
+      </div>
+    </div>
+
+    <div>
+      <!-- 账号列表 -->
+      <div class="card">
+        <h2>账号列表 <span class="tag" id="userCount">0</span></h2>
+        <div class="hint">共 <span id="userCount2">0</span> 个账号、<span id="userCountSites">0</span> 个网站。同一学号的多网站账号折叠成一行，点该行即可展开。改动后记得点底部「保存配置」。</div>
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn" id="btnProbe">检测账号有效性</button>
+          <button class="btn" id="btnAddRow">＋ 手动加一行</button>
+          <span style="font-size:12.5px;color:var(--text-2)">改动后点「保存配置」会自动重启刷课</span>
+        </div>
+        <div id="warnBox"></div>
+        <table style="table-layout:fixed">
+          <thead>
+            <tr>
+              <th class="idx">#</th>
+              <th style="width:104px">学号</th>
+              <th style="width:112px">密码</th>
+              <th>网站</th>
+              <th style="width:76px">学校 ID</th>
+              <th style="width:36px"></th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+        <div class="empty" id="usersEmpty">暂无账号，用上方「批量添加账号」快速创建</div>
+      </div>
+
+      <!-- 待修复账号：登录失败，暂不写入 config.json，避免整程序退出 -->
+      <div class="card pending-card" id="pendingCard" style="display:none">
+        <h2>待修复账号 <span class="tag warn" id="pendingCount">0</span></h2>
+        <div class="hint">
+          这些账号登录失败，<b>没有写入配置</b>，所以不会影响其他账号正常刷课。填入正确密码后点「验证并加入」，会自动重新开始刷课。
+        </div>
+        <div id="pendingList"></div>
+      </div>
+
+      <!-- 操作区 -->
+      <div class="card">
+        <h2>保存与控制</h2>
+        <div class="hint">保存前会自动备份旧配置到 <code>config_backup</code> 目录，最多保留 10 份。</div>
+        <div class="row">
+          <button class="btn primary" id="btnSave">保存配置</button>
+          <button class="btn" id="btnReload">放弃改动并重载</button>
+          <button class="btn" id="btnLog">查看实时日志</button>
+        </div>
+        <div class="note" style="margin-top:14px;margin-bottom:0">
+          <b>提示：</b>修改配置后需重启刷课程序才会生效。若提示「端口被占用」，先点「停止刷课程序」。
+        </div>
+      </div>
+
+      <div class="card" id="logCard" style="display:none">
+        <h2>实时日志
+          <button class="btn sm" id="btnLogClose" style="margin-left:auto">关闭日志</button>
+        </h2>
+        <div class="hint">来自 <code>logs/aoaostar.log</code> 的最后 64 KB，每 3 秒刷新；关闭后停止刷新。</div>
+        <div class="logbox" id="logbox">加载中…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+let CFG = null;         // { global:{server,limit}, users:[...] }
+let SITES = [];        // [{name,url,school_id}]
+let PENDING = [];      // 登录失败、暂未写入 config.json 的账号
+let SAVED_FP = '';     // 上次保存成功时的账号指纹，用于判断是否需要重启刷课
+let dirty = false;
+let logTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+/** 只保留网站根地址，与服务端 normalizeBaseUrl 保持一致 */
+function normBase(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+  } catch (e) { /* 非法地址原样交给校验 */ }
+  return s.replace(/\/+$/, '');
+}
+
+/** 账号唯一键：同一学号在不同网站是不同账号 */
+function acctKey(u) {
+  return normBase(u && u.base_url) + '\n' + String((u && u.username) || '').trim();
+}
+
+function siteLabel(url) {
+  const n = normBase(url);
+  const s = SITES.find((x) => normBase(x.url) === n);
+  return s ? s.name : '';
+}
+
+function acctLabel(u) {
+  const s = siteLabel(u && u.base_url);
+  return String((u && u.username) || '') + (s ? '（' + s + '）' : '');
+}
+
+/* ------------------------------------------------------------ 提示条 */
+function toast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type || '');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = 'toast ' + (type || ''); }, 3200);
+}
+
+/* ------------------------------------------------------------ 数据加载 */
+async function loadState(silent) {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+    CFG = s.config || { global: { server: ':10086', limit: 99 }, users: [] };
+    if (!Array.isArray(CFG.users)) CFG.users = [];
+    if (!CFG.global) CFG.global = { server: ':10086', limit: 99 };
+    SITES = Array.isArray(s.sites) ? s.sites : [];
+    PENDING = Array.isArray(s.pending) ? s.pending : [];
+    SITES.forEach((it) => { it.url = normBase(it.url); });
+    (CFG.users || []).forEach((u) => { u.base_url = normBase(u.base_url); });
+    PENDING.forEach((p) => { p.base_url = normBase(p.base_url); });
+    $('cfgPath').textContent = s.configPath || '';
+    renderStatus(s.mooc);
+    renderGlobal();
+    renderSites();
+    renderUsers();
+    renderPending();
+    SAVED_FP = usersFingerprint(CFG.users);
+    dirty = false;
+    if (!silent) toast('已重新加载配置', 'ok');
+  } catch (e) {
+    toast('加载失败：' + e.message, 'err');
+  }
+}
+
+function renderStatus(m) {
+  const dot = $('dot'), txt = $('moocText');
+  if (m && m.running) {
+    dot.className = 'dot on';
+    txt.textContent = '刷课程序运行中' + (m.pid ? '（PID ' + m.pid + '）' : '');
+    $('btnStart').disabled = true;
+    $('btnStop').disabled = false;
+  } else {
+    dot.className = 'dot off';
+    txt.textContent = '刷课程序未运行';
+    $('btnStart').disabled = false;
+    $('btnStop').disabled = true;
+  }
+  $('moocHint').style.display = (m && m.running) ? 'flex' : 'none';
+}
+
+function renderGlobal() {
+  $('gServer').value = CFG.global.server ?? ':10086';
+  $('gLimit').value = CFG.global.limit ?? 99;
+}
+
+/* --------------------------------------------------------- 网站预设库 */
+function renderSites() {
+  const body = $('sitesBody');
+  body.innerHTML = '';
+  $('sitesEmpty').style.display = SITES.length ? 'none' : 'block';
+
+  SITES.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" value="' + esc(s.name) + '" data-si="' + i + '" data-sk="name"></td>' +
+      '<td><input class="mono" type="text" value="' + esc(s.url) + '" data-si="' + i + '" data-sk="url"></td>' +
+      '<td><input class="mono" type="number" min="0" value="' + (Number(s.school_id) || 0) + '" data-si="' + i + '" data-sk="school_id"></td>' +
+      '<td><button class="btn sm" data-apply="' + i + '">套用</button> ' +
+      '<button class="icon-btn" data-del="' + i + '" title="删除">✕</button></td>';
+    body.appendChild(tr);
+  });
+
+  body.querySelectorAll('[data-si]').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.dataset.si), k = inp.dataset.sk;
+      SITES[i][k] = (k === 'school_id') ? (Number(inp.value) || 0) : inp.value;
+      markDirty();
+      syncSiteOptions();
+    });
+  });
+  body.querySelectorAll('input[data-sk="url"]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.si);
+      const v = normBase(inp.value);
+      inp.value = v;
+      SITES[i].url = v;
+      markDirty();
+      syncSiteOptions();
+    });
+  });
+  body.querySelectorAll('[data-del]').forEach((b) => {
+    b.addEventListener('click', () => {
+      SITES.splice(Number(b.dataset.del), 1);
+      markDirty();
+      renderSites();
+      syncSiteOptions();
+    });
+  });
+  body.querySelectorAll('[data-apply]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const s = SITES[Number(b.dataset.apply)];
+      $('bulkSite').value = normBase(s.url);
+      $('bulkSchool').value = Number(s.school_id) || 0;
+      toast('已套用「' + s.name + '」到添加表单');
+    });
+  });
+  syncSiteOptions();
+}
+
+function syncSiteOptions() {
+  const sel = $('bulkSite');
+  const prevRaw = sel.value;
+  const prev = (prevRaw === '__custom__' || prevRaw === '__all__') ? prevRaw : normBase(prevRaw);
+  const urls = new Set(SITES.map((s) => normBase(s.url)).filter(Boolean));
+  (CFG.users || []).forEach((u) => {
+    const n = normBase(u.base_url);
+    if (n) urls.add(n);
+  });
+
+  sel.innerHTML = '';
+  const auto = document.createElement('option');
+  auto.value = '';
+  auto.textContent = '— 请选择网站 —';
+  sel.appendChild(auto);
+
+  if (SITES.length) {
+    const all = document.createElement('option');
+    all.value = '__all__';
+    all.textContent = '★ 全部网站（每个学号在每站各加一条）';
+    sel.appendChild(all);
+  }
+
+  [...urls].forEach((url) => {
+    const site = SITES.find((s) => normBase(s.url) === url);
+    const o = document.createElement('option');
+    o.value = url;
+    o.textContent = site ? site.name + '  (' + url + ')' : url;
+    sel.appendChild(o);
+  });
+
+  // 自定义输入项
+  const custom = document.createElement('option');
+  custom.value = '__custom__';
+  custom.textContent = '+ 自定义网站地址…';
+  sel.appendChild(custom);
+
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+
+  const customWrap = $('customUrlWrap');
+  customWrap.style.display = sel.value === '__custom__' ? 'block' : 'none';
+}
+
+/* ---------------------------------------------------------- 账号列表 */
+const OPEN_GROUPS = new Set();  // 账号列表里展开的学号
+
+function siteText(url) {
+  return siteLabel(url) || shortUrl(normBase(url)) || '未填网站';
+}
+
+function flatUserRow(u, i, no) {
+  const label = siteLabel(u.base_url);
+  return '<tr>' +
+    '<td class="idx">' + no + '</td>' +
+    '<td><div class="user-cell"><input class="mono" type="text" value="' + esc(u.username) + '" data-ui="' + i + '" data-uk="username"></div></td>' +
+    '<td><div class="pw-wrap"><input type="password" class="mono" value="' + esc(u.password) + '" data-ui="' + i + '" data-uk="password">' +
+    '<button class="eye" data-eye="' + i + '" title="显示/隐藏">👁</button></div></td>' +
+    '<td><input class="mono" type="text" value="' + esc(normBase(u.base_url)) + '" data-ui="' + i + '" data-uk="base_url" title="' + esc(u.base_url) + '">' +
+    (label ? '<div class="site-name">' + esc(label) + '</div>' : '') + '</td>' +
+    '<td><input class="mono" type="number" min="0" value="' + (Number(u.school_id) || 0) + '" data-ui="' + i + '" data-uk="school_id"></td>' +
+    '<td><button class="icon-btn" data-delu="' + i + '" title="删除">✕</button></td>' +
+    '</tr>';
+}
+
+function childUserRow(u, i, name, open) {
+  return '<tr class="group-child" data-group="' + esc(name) + '"' + (open ? '' : ' hidden') + '>' +
+    '<td colspan="6"><div class="site-row">' +
+    '<span class="site-badge" title="' + esc(u.base_url) + '">' + esc(siteText(u.base_url)) + '</span>' +
+    '<input class="mono" type="text" value="' + esc(normBase(u.base_url)) + '" data-ui="' + i + '" data-uk="base_url" placeholder="网站地址" title="' + esc(u.base_url) + '">' +
+    '<div class="pw-wrap"><input type="password" class="mono" value="' + esc(u.password) + '" data-ui="' + i + '" data-uk="password" placeholder="密码">' +
+    '<button class="eye" data-eye="' + i + '" title="显示/隐藏">👁</button></div>' +
+    '<input class="mono" type="number" min="0" value="' + (Number(u.school_id) || 0) + '" data-ui="' + i + '" data-uk="school_id" title="学校 ID">' +
+    '<button class="icon-btn" data-delu="' + i + '" title="删除这个网站的账号">✕</button>' +
+    '</div></td></tr>';
+}
+
+function groupHeadRow(name, idxs, users, no) {
+  const open = OPEN_GROUPS.has(name);
+  const labels = [];
+  idxs.forEach((j) => {
+    const t = siteText(users[j].base_url);
+    if (!labels.includes(t)) labels.push(t);
+  });
+  const summary = idxs.length + ' 个网站 · ' + labels.join('、');
+  return '<tr class="group-head' + (open ? ' open' : '') + '" data-group="' + esc(name) + '" title="点击展开 / 收起这个学号的全部网站">' +
+    '<td class="idx"><span class="caret">▶</span></td>' +
+    '<td><div class="user-cell"><input class="mono" type="text" value="' + esc(name) + '" data-gname="' + esc(name) + '" title="学号；修改会同步这个学号下的所有网站账号">' +
+    '</div></td>' +
+    '<td></td>' +
+    '<td class="group-sites" title="' + esc(summary) + '">' + esc(summary) + '</td>' +
+    '<td></td>' +
+    '<td></td>' +
+    '</tr>';
+}
+
+function renderUsers() {
+  const body = $('usersBody');
+  body.innerHTML = '';
+  const users = CFG.users || [];
+
+  const byName = new Map();
+  users.forEach((u, i) => {
+    const n = String(u.username || '').trim();
+    if (!n) return;
+    if (!byName.has(n)) byName.set(n, []);
+    byName.get(n).push(i);
+  });
+
+  // 学号已删除或只剩一个网站时，不再保留展开状态
+  [...OPEN_GROUPS].forEach((n) => {
+    const idxs = byName.get(n);
+    if (!idxs || idxs.length < 2) OPEN_GROUPS.delete(n);
+  });
+
+  $('userCount').textContent = byName.size +
+    users.filter((u) => !String(u.username || '').trim()).length;
+  $('userCount2').textContent = users.length;
+  $('userCountSites').textContent = new Set(users.map((u) => normBase(u.base_url)).filter(Boolean)).size;
+  $('usersEmpty').style.display = users.length ? 'none' : 'block';
+
+  let no = 0;
+  const seen = new Set();
+  users.forEach((u, i) => {
+    const name = String(u.username || '').trim();
+    if (!name) {
+      no++;
+      body.insertAdjacentHTML('beforeend', flatUserRow(u, i, no));
+      return;
+    }
+    if (seen.has(name)) return;
+    seen.add(name);
+    const idxs = byName.get(name);
+    if (idxs.length === 1) {
+      no++;
+      body.insertAdjacentHTML('beforeend', flatUserRow(u, i, no));
+      return;
+    }
+    no++;
+    const open = OPEN_GROUPS.has(name);
+    body.insertAdjacentHTML('beforeend', groupHeadRow(name, idxs, users, no));
+    idxs.forEach((j) => body.insertAdjacentHTML('beforeend', childUserRow(users[j], j, name, open)));
+  });
+
+  body.querySelectorAll('[data-ui]').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const i = Number(inp.dataset.ui), k = inp.dataset.uk;
+      CFG.users[i][k] = (k === 'school_id') ? (Number(inp.value) || 0) : inp.value;
+      markDirty();
+    });
+  });
+  body.querySelectorAll('input[data-uk="base_url"]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const i = Number(inp.dataset.ui);
+      const v = normBase(inp.value);
+      inp.value = v;
+      inp.title = v;
+      CFG.users[i].base_url = v;
+      markDirty();
+      const siteRow = inp.closest('.site-row');
+      if (siteRow) {
+        const badge = siteRow.querySelector('.site-badge');
+        if (badge) { badge.textContent = siteText(v); badge.title = v; }
+      } else {
+        const td = inp.closest('td');
+        let lab = td && td.querySelector('.site-name');
+        const name = siteLabel(v);
+        if (name) {
+          if (!lab) {
+            lab = document.createElement('div');
+            lab.className = 'site-name';
+            td.appendChild(lab);
+          }
+          lab.textContent = name;
+        } else if (lab) {
+          lab.remove();
+        }
+      }
+      syncSiteOptions();
+    });
+  });
+  body.querySelectorAll('[data-gname]').forEach((inp) => {
+    inp.addEventListener('input', markDirty);
+    inp.addEventListener('change', () => {
+      const oldName = inp.dataset.gname;
+      const newName = inp.value.trim();
+      if (!newName || newName === oldName) { inp.value = oldName; return; }
+      CFG.users.forEach((u) => {
+        if (String(u.username || '').trim() === oldName) u.username = newName;
+      });
+      if (OPEN_GROUPS.delete(oldName)) OPEN_GROUPS.add(newName);
+      markDirty();
+      renderUsers();
+      syncSiteOptions();
+    });
+  });
+  const toggleHead = (head) => {
+    const name = head.dataset.group;
+    const open = !OPEN_GROUPS.has(name);
+    if (open) OPEN_GROUPS.add(name); else OPEN_GROUPS.delete(name);
+    head.classList.toggle('open', open);
+    body.querySelectorAll('tr.group-child').forEach((row) => {
+      if (row.dataset.group === name) row.hidden = !open;
+    });
+  };
+  body.querySelectorAll('tr.group-head').forEach((head) => {
+    // 收起状态下点学号输入框也直接展开；展开后再点才进入改名
+    head.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('[data-gname]') && !head.classList.contains('open')) {
+        ev.preventDefault();
+        toggleHead(head);
+      }
+    });
+    head.addEventListener('click', (ev) => {
+      if (ev.target.closest('input,button')) return;
+      toggleHead(head);
+    });
+  });
+  body.querySelectorAll('[data-eye]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const inp = body.querySelector('input[data-ui="' + b.dataset.eye + '"][data-uk="password"]');
+      if (inp) inp.type = (inp.type === 'password') ? 'text' : 'password';
+    });
+  });
+  body.querySelectorAll('[data-delu]').forEach((b) => {
+    b.addEventListener('click', () => {
+      CFG.users.splice(Number(b.dataset.delu), 1);
+      markDirty();
+      renderUsers();
+    });
+  });
+}
+
+/* ------------------------------------------------ 校验 / 保存 / 自动刷课 */
+
+/** 调后端逐个登录验证，返回 [{username, ok, reason}] */
+async function probeUsers(users) {
+  const r = await fetch('/api/mooc/probe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ users }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j.results || [];
+}
+
+/** 只写 config.json（合格的账号），失败时在页面上提示 */
+async function persistConfig() {
+  CFG.global.server = ($('gServer').value || ':10086').trim();
+  CFG.global.limit = Number($('gLimit').value) || 99;
+
+  const r = await fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(CFG),
+  });
+  const j = await r.json();
+  if (!r.ok) {
+    $('warnBox').innerHTML = '<div class="warn-box">' + esc(j.error || '保存失败') +
+      (j.errors ? '\n' + j.errors.map((e) => '· ' + e).join('\n') : '') + '</div>';
+    toast('保存失败，请看提示', 'err');
+    return false;
+  }
+  $('warnBox').innerHTML = '';
+  dirty = false;
+  SAVED_FP = usersFingerprint(CFG.users);
+
+  // 顺手保存网站预设
+  try {
+    await fetch('/api/sites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sites: SITES }),
+    });
+  } catch (e) {}
+
+  return true;
+}
+
+/** 配置变化后重启刷课程序，让它读到新账号（程序启动时只读一次配置） */
+async function autostartMooc() {
+  if (!(CFG.users || []).length) return null;
+  try {
+    const r = await fetch('/api/mooc/restart', { method: 'POST' });
+    const j = await r.json();
+    setTimeout(() => loadState(true), 900);
+    return j;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * 校验一批账号，不合格的自动挪进「待修复账号」并从正式列表移除。
+ * 这样写进 config.json 的一定都是好账号，不会让刷课程序整体崩掉。
+ */
+async function validateAndQuarantine(users) {
+  const results = await probeUsers(users);
+  const byKey = new Map(results.map((r) => [acctKey(r), r]));
+  const good = [];
+  const bad = [];
+
+  users.forEach((u) => {
+    const r = byKey.get(acctKey(u));
+    if (r && r.ok) good.push(u);
+    else bad.push({ u, reason: (r && r.reason) || '登录失败' });
+  });
+
+  if (bad.length) {
+    const badKeys = new Set(bad.map((x) => acctKey(x.u)));
+    CFG.users = (CFG.users || []).filter((u) => !badKeys.has(acctKey(u)));
+    bad.forEach(({ u, reason }) => {
+      const item = {
+        base_url: normBase(u.base_url),
+        school_id: Number(u.school_id) || 0,
+        username: u.username,
+        password: u.password,
+        reason,
+      };
+      const i = PENDING.findIndex((p) => acctKey(p) === acctKey(item));
+      if (i >= 0) PENDING[i] = item;
+      else PENDING.push(item);
+    });
+    renderUsers();
+    renderPending();
+    await savePending();
+  }
+
+  return { good, bad };
+}
+
+/* ---------------------------------------------------- 待修复账号区 */
+async function savePending() {
+  try {
+    await fetch('/api/pending', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accounts: PENDING }),
+    });
+  } catch (e) {}
+}
+
+function renderPending() {
+  const card = $('pendingCard');
+  const box = $('pendingList');
+  if (!card || !box) return;
+  $('pendingCount').textContent = PENDING.length;
+  if (!PENDING.length) {
+    card.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  card.style.display = '';
+
+  box.innerHTML = PENDING.map((p, i) =>
+    '<div class="pending-row">' +
+      '<div class="pending-user" title="' + esc(p.username) + '">' + esc(p.username) + '</div>' +
+      '<div class="pending-reason"><div class="pending-site">' +
+        esc(siteLabel(p.base_url) || normBase(p.base_url) || '未填网站') + '</div>' +
+        esc(p.reason || '登录失败') + '</div>' +
+      '<div class="pw-wrap"><input type="password" class="mono" data-pw="' + i + '" placeholder="正确密码">' +
+        '<button class="eye" data-peye="' + i + '" title="显示/隐藏">👁</button></div>' +
+      '<button class="btn sm primary" data-fix="' + i + '">验证并加入</button>' +
+      '<button class="icon-btn" data-pdel="' + i + '" title="移除此条">✕</button>' +
+    '</div>').join('');
+
+  box.querySelectorAll('[data-pw]').forEach((inp) => {
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const b = box.querySelector('[data-fix="' + inp.dataset.pw + '"]');
+        if (b) b.click();
+      }
+    });
+  });
+  box.querySelectorAll('[data-peye]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const inp = box.querySelector('[data-pw="' + b.dataset.peye + '"]');
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+  });
+  box.querySelectorAll('[data-fix]').forEach((b) => {
+    b.addEventListener('click', () => fixPending(Number(b.dataset.fix), b));
+  });
+  box.querySelectorAll('[data-pdel]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      PENDING.splice(Number(b.dataset.pdel), 1);
+      renderPending();
+      await savePending();
+      toast('已移除该待修复账号');
+    });
+  });
+}
+
+/** 待修复账号补上密码后：验证 → 并入正式列表 → 自动刷课 */
+async function fixPending(idx, btn) {
+  const p = PENDING[idx];
+  if (!p) return;
+  const inp = $('pendingList').querySelector('[data-pw="' + idx + '"]');
+  const pass = ((inp && inp.value) || '').trim();
+  if (!pass) return toast('请先填入这个账号的密码', 'err');
+
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '验证中…';
+
+  try {
+    const candidate = {
+      base_url: normBase(p.base_url),
+      school_id: Number(p.school_id) || 0,
+      username: p.username,
+      password: pass,
+    };
+    const results = await probeUsers([candidate]);
+    const r = results[0];
+
+    if (!r || !r.ok) {
+      p.reason = (r && r.reason) || '登录失败';
+      renderPending();
+      toast(p.username + ' 仍无法登录：' + p.reason, 'err');
+      return;
+    }
+
+    if (!(CFG.users || []).some((u) => acctKey(u) === acctKey(candidate))) {
+      CFG.users.push(candidate);
+    }
+    PENDING.splice(idx, 1);
+    renderUsers();
+    renderPending();
+    await savePending();
+
+    const ok = await persistConfig();
+    if (!ok) return;
+    await autostartMooc();
+    toast(p.username + ' 已验证通过，已加入并开始刷课', 'ok');
+  } catch (e) {
+    toast('验证失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+/* ------------------------------------------------------------ 批量添加 */
+function parseUserList(raw) {
+  return raw.split(/[\s,，;；]+/).map((s) => s.trim()).filter(Boolean);
+}
+
+async function bulkAdd() {
+  const list = parseUserList($('bulkUsers').value);
+  if (!list.length) return toast('请先填写学号列表', 'err');
+
+  const picked = $('bulkSite').value;
+  const schoolInput = Math.max(0, Number($('bulkSchool').value) || 0);
+
+  let sites;
+  if (picked === '__all__') {
+    // 全部网站：每个学号在网站预设库的每个网站各建一条
+    sites = SITES
+      .map((s) => ({ url: normBase(s.url), school_id: Math.max(0, Number(s.school_id) || 0) }))
+      .filter((s) => s.url);
+    sites = [...new Map(sites.map((s) => [s.url, s])).values()];
+    if (!sites.length) return toast('网站预设库为空，请先添加网站', 'err');
+  } else {
+    let url = picked === '__custom__' ? ($('customUrl').value || '') : picked;
+    url = normBase(url);
+    if (!url) return toast('请选择或填写网站地址', 'err');
+    if (!/^https?:\/\/[^\s/]+/.test(url)) return toast('网站地址需以 http:// 或 https:// 开头', 'err');
+    const preset = SITES.find((s) => normBase(s.url) === url);
+    sites = [{ url, school_id: preset ? Math.max(0, Number(preset.school_id) || 0) : schoolInput }];
+  }
+
+  const fixedPass = ($('bulkPass').value || '').trim();
+  const rule = ($('bulkRule').value || '').trim();
+
+  // 密码取值：优先用「密码」框；留空时统一取「批量密码规则」的原值，不加任何后缀
+  const commonPass = fixedPass || rule;
+  if (!commonPass) return toast('请填写密码，或填写「批量密码规则」作为默认密码', 'err');
+
+  // 去重只看正式列表：待修复账号允许用修正后的密码重新批量验证
+  const existing = new Set((CFG.users || []).map(acctKey));
+  const candidates = [];
+  let skipped = 0;
+
+  list.forEach((username) => {
+    sites.forEach((s) => {
+      const c = {
+        base_url: s.url,
+        school_id: s.school_id,
+        username: username,
+        password: commonPass,
+      };
+      const k = acctKey(c);
+      if (existing.has(k)) { skipped++; return; }
+      existing.add(k);
+      candidates.push(c);
+    });
+  });
+
+  if (!candidates.length) return toast('这些学号在所选的网站上都已经添加过了', 'err');
+
+  const btn = $('btnBulkAdd');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '校验中…';
+
+  try {
+    // 边加边验：只有登录通过的才写进配置，否则刷课程序会整体退出
+    const results = await probeUsers(candidates);
+    const byKey = new Map(results.map((r) => [acctKey(r), r]));
+    const good = [];
+    const bad = [];
+
+    candidates.forEach((c) => {
+      const r = byKey.get(acctKey(c));
+      if (r && r.ok) good.push(c);
+      else bad.push(Object.assign({}, c, { reason: (r && r.reason) || '登录失败' }));
+    });
+
+    if (good.length) CFG.users.push(...good);
+    const candKeys = new Set(candidates.map(acctKey));
+    const nextPending = PENDING.filter((p) => !candKeys.has(acctKey(p)));
+    bad.forEach((b) => {
+      const i = nextPending.findIndex((p) => acctKey(p) === acctKey(b));
+      if (i >= 0) nextPending[i] = b;
+      else nextPending.push(b);
+    });
+    PENDING = nextPending;
+
+    renderUsers();
+    renderPending();
+    await savePending();
+
+    if (good.length) {
+      const saved = await persistConfig();
+      if (saved) await autostartMooc();
+    }
+
+    if (!bad.length) {
+      toast('已添加 ' + good.length + ' 条账号' +
+        (sites.length > 1 ? '（' + sites.length + ' 个网站）' : '') +
+        '，全部校验通过，正在刷课' +
+        (skipped ? '（跳过 ' + skipped + ' 条已存在的）' : ''), 'ok');
+      $('bulkUsers').value = '';
+    } else {
+      toast('成功 ' + good.length + ' 条已开始刷课；' + bad.length + ' 条登录失败，已放入「待修复账号」', 'err');
+      if (good.length) $('bulkUsers').value = '';
+      $('pendingCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  } catch (e) {
+    toast('校验失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+/* -------------------------------------------------------------- 保存 */
+/** 账号列表指纹：用于判断配置有没有真的变，变了才需要重启刷课 */
+function usersFingerprint(users) {
+  return JSON.stringify((users || []).map((u) => [
+    normBase(u.base_url),
+    Number(u.school_id) || 0,
+    String(u.username || '').trim(),
+    String(u.password || ''),
+  ]));
+}
+
+async function save() {
+  // 丢掉没填学号的占位行（「手动加一行」留下的空行）
+  const rawCount = (CFG.users || []).length;
+  CFG.users = (CFG.users || []).filter((u) => String(u.username || '').trim() !== '');
+  const dropped = rawCount - CFG.users.length;
+  const dropNote = dropped ? '（已忽略 ' + dropped + ' 个未填学号的空行）' : '';
+
+  // 保存前把粘贴的课程页地址统一收敛成网站根地址
+  CFG.users.forEach((u) => { u.base_url = normBase(u.base_url); });
+
+  const noUrl = CFG.users.filter((u) => !u.base_url);
+  const noPass = CFG.users.filter((u) => String(u.password || '') === '');
+  if (noUrl.length || noPass.length) {
+    const lines = [];
+    if (noUrl.length) lines.push('· 缺网站地址：' + noUrl.map((u) => u.username).join('、'));
+    if (noPass.length) lines.push('· 缺密码：' + noPass.map((u) => u.username).join('、'));
+    $('warnBox').innerHTML = '<div class="warn-box">以下账号信息不完整，请补全后再保存：\n' + lines.join('\n') + '</div>';
+    toast('有账号信息不完整，请按提示补全', 'err');
+    return;
+  }
+
+  // 与「上次保存时的快照」比较，判断账号是否真的有增删改
+  const changed = usersFingerprint(CFG.users) !== SAVED_FP;
+
+  const ok = await persistConfig();
+  if (!ok) return;
+
+  // 空行被丢弃了，界面要同步刷新掉
+  if (dropped) renderUsers();
+
+  if (!CFG.users.length) {
+    toast('已保存，账号列表为空，刷课不会启动' + dropNote, 'err');
+    renderSites();
+    return;
+  }
+
+  if (changed) {
+    toast('账号有变动，正在用新配置重启刷课…');
+    const j = await autostartMooc();
+    if (j && j.running) {
+      toast('已保存并重启，' + CFG.users.length + ' 个账号正在刷' + dropNote, 'ok');
+    } else {
+      toast('已保存，但自动重启失败，请手动点「启动刷课程序」' + dropNote, 'err');
+    }
+  } else {
+    toast('已保存，共 ' + CFG.users.length + ' 个账号（账号无变化，无需重启）' + dropNote, 'ok');
+  }
+  renderSites();
+}
+
+/* -------------------------------------- 学习进度 + 考试/作业实时状态 */
+let PROG = null;              // /api/progress：日志里的学习进度
+let STATUS_INFO = null;       // /api/status：平台考试/作业状态（服务端内存快照）
+let RENDER_KEY = '';          // 数据没变就不重画，避免进度条反复闪
+const OPEN_ACC = new Set();   // 记住哪些学号是展开的
+const OPEN_SITES = new Set(); // username\n网站根地址：记住展开到课程列表的网站
+const EXAM_SEEN = new Map();  // username|base|node|exam -> 上次是否已交卷
+let examSeenInit = false;
+let lastEvent = '';
+
+function hm(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+async function pullProgress() {
+  try { PROG = await (await fetch('/api/progress')).json(); } catch (e) { /* 保留上一次 */ }
+}
+
+async function pullStatus() {
+  try { STATUS_INFO = await (await fetch('/api/status')).json(); } catch (e) { /* 保留上一次 */ }
+}
+
+/* -------------------------------------- 自动写作业（AI 作答，仅作业） */
+let ANS = null;               // /api/answer/state：批量作答进度
+let SETTINGS_LOADED = false;
+
+async function pullAnswer() {
+  try { ANS = await (await fetch('/api/answer/state')).json(); } catch (e) { /* 保留上一次 */ }
+}
+
+async function loadAiSettings() {
+  if (SETTINGS_LOADED) return;
+  try {
+    const s = await (await fetch('/api/ai/settings')).json();
+    $('aiEndpoint').value = s.endpoint || '';
+    $('aiModel').value = s.model || '';
+    $('aiTemp').value = s.temperature != null ? s.temperature : 0;
+    $('aiKey').value = '';
+    $('aiKey').placeholder = s.hasKey ? ('已保存 ' + s.keyMasked + '，留空不变') : '未保存，请填写';
+    SETTINGS_LOADED = true;
+  } catch (e) { /* 面板留空，可手动填写 */ }
+}
+
+function answerStateText() {
+  if (!ANS) return '未运行';
+  const c = ANS.counts || {};
+  const noun = ANS.mode === 'exam' ? '考试' : (ANS.mode === 'all' ? '作业/考试' : '作业');
+  if (ANS.running) {
+    return '运行中：账号 ' + (ANS.current ? (ANS.current.userIndex + '/' + ANS.current.userTotal) : '—')
+      + '，' + noun + '完成 <b>' + (c.worksDone || 0) + '</b>/' + (c.worksTotal || 0)
+      + (c.worksFailed ? '，失败 <b>' + c.worksFailed + '</b>' : '');
+  }
+  if (!ANS.startedAt) return '未运行';
+  return '上次结束于 ' + hm(ANS.finishedAt || ANS.startedAt)
+    + '：' + noun + '完成 <b>' + (c.worksDone || 0) + '</b>/' + (c.worksTotal || 0)
+    + (c.worksFailed ? '，失败 <b>' + c.worksFailed + '</b>' : '');
+}
+
+function renderAnswer() {
+  const badge = $('ansBadge');
+  if (ANS && ANS.running) { badge.textContent = '运行中'; badge.className = 'tag live'; }
+  else if (ANS && ANS.aiReady) { badge.textContent = '待开始'; badge.className = 'tag'; }
+  else { badge.textContent = '未配置'; badge.className = 'tag'; }
+
+  if (ANS) $('ansState').innerHTML = answerStateText();
+  $('ansCurrent').textContent = (ANS && ANS.current)
+    ? (ANS.current.username + ' · ' + (ANS.current.label || '')
+      + (ANS.current.course ? '（' + ANS.current.course + '）' : ''))
+    : (ANS && ANS.lastError ? '最近错误：' + ANS.lastError : '');
+  const lines = (ANS && ANS.log) ? ANS.log.slice(-12) : [];
+  $('ansLog').textContent = lines.length ? lines.join('\n') : '暂无运行记录';
+
+  $('btnAnswerStart').disabled = !!(ANS && ANS.running);
+  $('btnAnswerStop').disabled = !(ANS && ANS.running);
+}
+
+async function saveAiSettings(silent) {
+  const payload = {
+    endpoint: $('aiEndpoint').value.trim(),
+    model: $('aiModel').value.trim(),
+    temperature: $('aiTemp').value === '' ? 0 : Number($('aiTemp').value),
+  };
+  const key = $('aiKey').value.trim();
+  if (key) payload.apiKey = key;
+  const r = await fetch('/api/ai/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || '保存失败');
+  $('aiKey').value = '';
+  $('aiKey').placeholder = j.settings.hasKey ? ('已保存 ' + j.settings.keyMasked + '，留空不变') : '未保存，请填写';
+  $('aiTemp').value = j.settings.temperature;
+  SETTINGS_LOADED = true;
+  if (!silent) toast('AI 设置已保存', 'ok');
+  await pullAnswer();
+  renderAnswer();
+}
+
+async function saveAiSettingsClick() {
+  try { await saveAiSettings(false); }
+  catch (e) { toast('保存失败：' + e.message, 'err'); }
+}
+
+async function testAi() {
+  const btn = $('btnAiTest');
+  btn.disabled = true;
+  btn.textContent = '测试中…';
+  try {
+    try { await saveAiSettings(true); }
+    catch (e) { throw new Error('先填写完整设置：' + e.message); }
+    const r = await fetch('/api/ai/test', { method: 'POST' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '测试失败');
+    toast('AI 连接正常：' + (j.reply || ''), 'ok');
+  } catch (e) {
+    toast('AI 测试失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '测试连接';
+  }
+}
+
+/** 当前状态里还没交卷、也没过期的考试（用于开批量前的确认框） */
+function pendingExamList() {
+  const out = [];
+  const seen = new Set();
+  const now = Date.now();
+  for (const r of ((STATUS_INFO && STATUS_INFO.accounts) || [])) {
+    for (const c of (r.courses || [])) {
+      for (const e of (c.exams || [])) {
+        if (!e || e.missing || e.ended || e.error || e.finished === true || !e.examId) continue;
+        const end = e.endTime ? new Date(String(e.endTime).replace(/-/g, '/')).getTime() : NaN;
+        if (!Number.isNaN(end) && end < now) continue;
+        const key = [r.username, r.base_url, e.nodeId, e.examId].join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ username: r.username, course: c.name, title: e.title, started: !!e.started });
+      }
+    }
+  }
+  return out;
+}
+
+async function startAnswering() {
+  const exams = pendingExamList();
+  if (exams.length) {
+    const lines = exams.slice(0, 8).map((x) => '· ' + x.username + ' · ' + x.course + ' · ' + x.title
+      + (x.started ? '（已开始，将续答并交卷）' : '（未开始，将立即开始并交卷）'));
+    const more = exams.length > 8 ? '\n… 共 ' + exams.length + ' 场' : '';
+    const msg = '本次批量会在作业之后自动作答并交卷 ' + exams.length + ' 场未完成的期末考试：\n\n'
+      + lines.join('\n') + more + '\n\n'
+      + '考试多数只有 1 次机会，交卷后不能重考；有满分答卷参考时按满分答案作答，否则由 AI 作答（不保证满分）。\n'
+      + '确定开始吗？';
+    if (!window.confirm(msg)) return;
+  }
+  const btn = $('btnAnswerStart');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/answer/start', { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || '启动失败');
+    ANS = j;
+    renderAnswer();
+    toast('已开始自动答题：先做作业，再处理未完成的考试并交卷；进度见上方卡片', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+    btn.disabled = false;
+  }
+}
+
+async function stopAnswering() {
+  try {
+    const r = await fetch('/api/answer/stop', { method: 'POST' });
+    ANS = await r.json();
+    renderAnswer();
+    toast(ANS.stopRequested ? '已请求停止，当前题目结束后停下' : '已停止', 'ok');
+  } catch (e) {
+    toast('停止失败：' + e.message, 'err');
+  }
+}
+
+/* 一个学号可能绑定多个平台，按学号分组 */
+function statusByUser() {
+  const m = new Map();
+  ((STATUS_INFO && STATUS_INFO.accounts) || []).forEach((a) => {
+    if (!a || !a.username) return;
+    if (!m.has(a.username)) m.set(a.username, []);
+    m.get(a.username).push(a);
+  });
+  return m;
+}
+
+function buildRows() {
+  const cfgNames = ((CFG && CFG.users) || [])
+    .map((u) => String(u.username || '').trim()).filter(Boolean);
+  const logMap = new Map(((PROG && PROG.accounts) || []).map((a) => [a.username, a]));
+  const stMap = statusByUser();
+
+  const order = [];
+  cfgNames.forEach((n) => { if (!order.includes(n)) order.push(n); });
+  if (!order.length) [...logMap.keys()].forEach((n) => { if (!order.includes(n)) order.push(n); });
+
+  // 日志里会残留已删除账号，这里只显示当前配置里的
+  return order
+    .filter((n) => !cfgNames.length || cfgNames.includes(n))
+    .map((n) => ({ username: n, log: logMap.get(n) || null, platforms: stMap.get(n) || [] }));
+}
+
+/** 平台的课程 EndDate；只写到天时按当天 23:59:59 截止，解析不了就当没有结束时间 */
+function courseEndMs(c) {
+  const s = String((c && c.endDate) || '').trim();
+  if (!s) return NaN;
+  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+  if (!m || +m[1] < 2000) return NaN;
+  return new Date(+m[1], +m[2] - 1, +m[3],
+    m[4] != null ? +m[4] : 23, m[5] != null ? +m[5] : 59, m[6] != null ? +m[6] : 59).getTime();
+}
+
+function courseExpired(c) {
+  const t = courseEndMs(c);
+  return !Number.isNaN(t) && t < Date.now();
+}
+
+/** 已超过学习截止时间的课程不再显示 */
+function liveCourses(p) {
+  return ((p && p.courses) || []).filter((c) => !courseExpired(c));
+}
+
+function accSummary(r) {
+  const t = {
+    exams: 0, pending: 0, done: 0, topics: 0,
+    works: 0, wPending: 0, wUnknown: 0, ok: 0, fail: 0,
+    courseCount: 0, courseDone: 0,
+  };
+  (r.platforms || []).forEach((p) => {
+    if (!p || p.pending) return;
+    if (!p.ok) { t.fail++; return; }
+    t.ok++;
+    liveCourses(p).forEach((c) => {
+      t.courseCount++;
+      if ((Number(c.percent) || 0) >= 100) t.courseDone++;
+      (c.exams || []).forEach((e) => {
+        if (!e || e.ended || e.missing || e.error) return;
+        t.exams++;
+        if (e.finished) t.done++;
+        else { t.pending++; t.topics += e.topicNumber || 0; }
+      });
+      (c.works || []).forEach((w) => {
+        if (!w || w.ended) return;
+        t.works++;
+        if (w.finished === false) t.wPending++;
+        else if (w.finished !== true) t.wUnknown++;
+      });
+    });
+  });
+  return t;
+}
+
+/** 顶部进度条以平台扫描到的课程进度为准；日志里的「当前进度」是视频节点进度，只做兜底展示 */
+function platformCourses(r) {
+  const cs = [];
+  (r.platforms || []).forEach((p) => {
+    if (p && p.ok) liveCourses(p).forEach((c) => cs.push(c));
+  });
+  return cs;
+}
+
+function accCourse(r) {
+  const cs = platformCourses(r);
+  if (cs.length) {
+    const logName = (r.log && r.log.course) || '';
+    let cur = logName ? cs.find((c) => c.name === logName) : null;
+    if (!cur) {
+      cur = cs.filter((c) => (Number(c.percent) || 0) < 100)
+        .sort((a, b) => (Number(a.percent) || 0) - (Number(b.percent) || 0))[0];
+    }
+    if (!cur) cur = cs[0];
+    return {
+      name: cur.name || '',
+      percent: Math.max(0, Math.min(100, Math.round(Number(cur.percent) || 0))),
+      courses: cs,
+    };
+  }
+  if (r.log && (r.log.totalCourses || 0) > 0) {
+    return {
+      name: r.log.course || '',
+      percent: Math.max(0, Math.min(100, Math.round(Number(r.log.percent) || 0))),
+      courses: null,
+    };
+  }
+  return { name: '', percent: 0, courses: null };
+}
+
+function accPercent(r) {
+  return accCourse(r).percent;
+}
+
+function accDone(r) {
+  const cs = platformCourses(r);
+  if (cs.length) return cs.every((c) => (Number(c.percent) || 0) >= 100);
+  return !!(r.log && r.log.allDone);
+}
+
+/** 所有未交卷的考试（头部标签点一下进第一场） */
+function pendingExams(r) {
+  const out = [];
+  (r.platforms || []).forEach((p) => {
+    if (!p || !p.ok) return;
+    liveCourses(p).forEach((c) => {
+      (c.exams || []).forEach((e) => {
+        if (e && !e.missing && !e.error && e.finished === false) {
+          out.push({ platform: p, course: c.name, exam: e });
+        }
+      });
+    });
+  });
+  out.sort((a, b) => {
+    const ea = String(a.exam.endTime || '9999'), eb = String(b.exam.endTime || '9999');
+    return ea < eb ? -1 : (ea > eb ? 1 : 0);
+  });
+  return out;
+}
+
+function examTipOf(e, courseName) {
+  const bits = [courseName];
+  if (e.topicNumber) bits.push(e.topicNumber + ' 题');
+  if (e.score) bits.push('总分 ' + e.score);
+  if (e.limitedTime) bits.push('限时 ' + e.limitedTime + ' 分钟');
+  if (e.endTime) bits.push('截止 ' + String(e.endTime).slice(0, 10));
+  if (e.frequency === 1) bits.push('仅 1 次机会');
+  let state;
+  if (e.finished) {
+    state = '已交卷' + (e.gotScore != null ? '，最终得分 ' + e.gotScore : '');
+  } else if (e.started) {
+    state = '已开始作答，分数还没出（可能还在答题或老师未批改）'
+      + '\n点「AI续答」接着答完并自动交卷（交卷后不能重考）';
+  } else {
+    state = '未交卷'
+      + '\n点「AI作答」自动完成并交卷（开始即消耗机会，交卷后不能重考）';
+  }
+  return bits.filter(Boolean).join(' · ') + '\n' + state;
+}
+
+function examAnsBtn(username, platform, courseName, e) {
+  if (!e || e.missing || e.ended || e.error || e.finished || !e.examId) return '';
+  return '<button class="btn-ans" title="AI 自动完成这场考试（会消耗作答机会并自动交卷，交卷后不能重考）"'
+    + ' data-exam-ans-user="' + esc(username) + '"'
+    + ' data-exam-ans-base="' + esc(platform.base_url || '') + '"'
+    + ' data-exam-ans-course="' + (Number(e.courseId) || '') + '"'
+    + ' data-exam-ans-course-name="' + esc(courseName || '') + '"'
+    + ' data-exam-ans-node="' + (e.nodeId || '') + '"'
+    + ' data-exam-ans-id="' + (e.examId || '') + '"'
+    + ' data-exam-ans-title="' + esc(e.title || '') + '"'
+    + ' data-exam-ans-started="' + (e.started ? '1' : '0') + '"'
+    + '>' + (e.started ? 'AI续答' : 'AI作答') + '</button>';
+}
+
+function examChip(username, platform, courseName, e) {
+  if (!e || e.missing || e.ended) return '';
+  if (e.error) {
+    return '<span class="hw" title="' + esc(e.error) + '">' + esc(e.title) + ' 接口异常</span>';
+  }
+  const tip = examTipOf(e, courseName);
+  if (e.finished) {
+    return '<span class="hw exam-done" title="' + esc(tip) + '">' + esc(e.title)
+      + (e.gotScore != null ? ' ' + e.gotScore + '分' : '') + ' · 已交</span>';
+  }
+  if (e.started) {
+    return '<span class="hw has" title="' + esc(tip) + '">' + esc(e.title) + ' · 已作答</span>'
+      + examAnsBtn(username, platform, courseName, e);
+  }
+  return '<span class="hw exam" title="' + esc(tip + '\n\n点击进入考试页面（新标签页）') + '"'
+    + ' data-exam-user="' + esc(username) + '"'
+    + ' data-exam-base="' + esc(platform.base_url || '') + '"'
+    + ' data-exam-node="' + (e.nodeId || '') + '"'
+    + ' data-exam-id="' + (e.examId || '') + '">' + esc(e.title) + ' · 未交</span>'
+    + examAnsBtn(username, platform, courseName, e);
+}
+
+function workTip(w, courseName) {
+  const bits = [courseName];
+  if (w.topicNumber) bits.push(w.topicNumber + ' 题');
+  if (w.frequency) bits.push('可做 ' + w.frequency + ' 次');
+  if (w.endTime) bits.push('截止 ' + String(w.endTime).slice(0, 10));
+
+  let state;
+  if (w.finished === true) {
+    state = '已提交';
+    if (w.bestScore != null) {
+      state += '，最高分 ' + w.bestScore + (w.totalScore != null ? '/' + w.totalScore : '');
+      if (w.fullScore) state += '（满分）';
+    }
+    if (w.attempts && w.attempts.length) {
+      state += '\n各次作答：' + w.attempts.map((a) => '第' + a.attempt + '次 '
+        + (a.unsubmitted ? '未提交' : (a.score != null ? a.score + '分' : '—'))).join('，');
+    }
+    if (w.canRetry) state += '\n点「AI重答」：有满分参考时按满分答案重答，否则由 AI 重做（不保证满分）';
+    else if (w.bestScore != null && w.totalScore != null && w.bestScore < w.totalScore) {
+      state += '\n作答次数已用完，无法重答';
+    }
+  } else {
+    state = w.finished === false ? '未提交' : '提交状态未知';
+    if (w.finished === false) state += '\n点「AI作答」自动完成这份作业';
+  }
+  return bits.filter(Boolean).join(' · ') + '\n' + state;
+}
+
+function ansBtn(username, platform, courseName, courseId, w, label) {
+  return '<button class="btn-ans" title="AI 自动作答这份作业"'
+    + ' data-ans-user="' + esc(username) + '"'
+    + ' data-ans-base="' + esc(platform.base_url || '') + '"'
+    + ' data-ans-node="' + (w.nodeId || '') + '"'
+    + ' data-ans-id="' + (w.workId || '') + '"'
+    + ' data-ans-course="' + esc(courseId) + '"'
+    + ' data-ans-course-name="' + esc(courseName || '') + '"'
+    + ' data-ans-title="' + esc(w.title || '') + '">' + label + '</button>';
+}
+
+function workChip(username, platform, course) {
+  const ws = (course.works || []).filter((w) => !w.ended);
+  if (!ws.length) return '';
+  const courseId = String(course.id || '').replace(/^c/, '');
+  return ws.map((w) => {
+    const tip = workTip(w, course.name);
+    if (w.error) {
+      return '<span class="hw" title="' + esc(tip + '\n' + w.error) + '">' + esc(w.title) + ' 接口异常</span>';
+    }
+    if (w.finished === true) {
+      const score = w.bestScore != null
+        ? ' ' + w.bestScore + (w.totalScore != null ? '/' + w.totalScore : '') + '分'
+        : '';
+      const chip = '<span class="hw exam-done" title="' + esc(tip) + '">' + esc(w.title)
+        + score + (w.fullScore ? ' · 满分' : ' · 已交') + '</span>';
+      return chip + (w.canRetry && w.workId ? ansBtn(username, platform, course.name, courseId, w, 'AI重答') : '');
+    }
+    if (w.finished === false && w.workId) {
+      return '<span class="hw work" title="' + esc(tip + '\n\n点击打开作业答题页（手机宽度窗口）') + '"'
+        + ' data-work-user="' + esc(username) + '"'
+        + ' data-work-base="' + esc(platform.base_url || '') + '"'
+        + ' data-work-node="' + (w.nodeId || '') + '"'
+        + ' data-work-id="' + (w.workId || '') + '">' + esc(w.title) + ' · 未交</span>'
+        + ansBtn(username, platform, course.name, courseId, w, 'AI作答');
+    }
+    return '<span class="hw has" title="' + esc(tip) + '">' + esc(w.title)
+      + (w.finished === false ? ' · 未交' : ' · 状态未知') + '</span>';
+  }).join('');
+}
+
+function siteKey(username, p) {
+  return String(username) + '\n' + normBase(p && p.base_url);
+}
+
+/** 一个网站：先折叠，点开后才显示该网站下还在学习时间内的课程 */
+function platformBlock(username, p) {
+  const preset = siteLabel(p.base_url);
+  const hostname = shortUrl(p.base_url);
+  const label = preset || hostname || '未填网站';
+  const site = '<span class="pf-site" title="' + esc(p.base_url || '') + '">' + esc(label) + '</span>';
+  const host = preset
+    ? '<span class="pf-url" title="' + esc(p.base_url || '') + '">' + esc(hostname) + '</span>'
+    : '';
+
+  if (p.pending) {
+    return '<div class="pf-block"><div class="prog-pf-head">' + site + host
+      + '<span class="pf-note">首次扫描中…</span></div></div>';
+  }
+  if (!p.ok) {
+    return '<div class="pf-block"><div class="prog-pf-head">' + site + host
+      + '<span class="pf-note err">扫描失败：' + esc(p.error || '未知错误') + '</span>'
+      + '<span class="pf-pct"><button class="btn sm" data-rescan="1">重试</button></span></div></div>';
+  }
+
+  const all = p.courses || [];
+  const cs = liveCourses(p);
+  const skipped = all.length - cs.length;
+  const doneN = cs.filter((c) => (Number(c.percent) || 0) >= 100).length;
+  const open = cs.length > 0 && OPEN_SITES.has(siteKey(username, p));
+
+  const tip = (skipped ? '另有 ' + skipped + ' 门课程已过学习时间，未显示\n' : '')
+    + (cs.length ? '点击展开 / 收起课程' : '没有可以继续刷的课程');
+  const head = '<div class="prog-pf-head"' + (cs.length ? ' data-site-toggle="1"' : '')
+    + ' title="' + esc(tip) + '">'
+    + (cs.length ? '<span class="pf-caret">▶</span>' : '') + site + host
+    + '<span class="pf-cur">' + (cs.length
+      ? (doneN + ' / ' + cs.length + ' 门课程已刷完')
+      : '没有进行中的课程') + '</span>'
+    + '</div>';
+
+  const rows = cs.map((c) => {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(c.percent) || 0)));
+    const done = pct >= 100;
+    const exams = (c.exams || []).filter((e) => e && !e.missing)
+      .sort((a, b) => (a.finished === b.finished ? 0 : (a.finished ? 1 : -1)));
+    const chips = exams.map((e) => examChip(username, p, c.name, e)).filter(Boolean);
+    const wc = workChip(username, p, c);
+    if (wc) chips.push(wc);
+    const courseTip = c.name + (c.endDate ? '\n学习时间至 ' + c.endDate : '');
+    return '<div class="pf-course">' +
+      '<div class="pfc-head">' +
+      '<span class="pfc-name" title="' + esc(courseTip) + '">' + esc(c.name) + '</span>' +
+      '<div class="prog-track"><div class="prog-fill ' + (done ? 'done' : 'doing') + '" style="width:' + pct + '%"></div></div>' +
+      '<span class="prog-pct ' + (done ? 'done' : 'doing') + '">' + pct + '%</span>' +
+      '</div>' +
+      (chips.length ? '<div class="ex-chips">' + chips.join('') + '</div>' : '') +
+      '</div>';
+  });
+
+  const body = cs.length ? '<div class="pf-courses">' + rows.join('') + '</div>' : '';
+  return '<div class="pf-block' + (open ? ' open' : '') + '" data-base="' + esc(normBase(p.base_url)) + '">'
+    + head + body + '</div>';
+}
+
+function rowHtml(r) {
+  const info = accCourse(r);
+  const pct = info.percent;
+  const done = accDone(r);
+  const s = accSummary(r);
+  const multi = r.platforms.length > 1;
+
+  const course = info.name || (multi ? '多个网站' : '—');
+  const fin = s.courseCount
+    ? ('已完成 ' + s.courseDone + '/' + s.courseCount)
+    : ((r.log && r.log.totalCourses)
+      ? ('已完成 ' + r.log.finishedCourses + '/' + r.log.totalCourses)
+      : '');
+
+  let badges = '';
+  if (multi) badges += '<span class="multi">' + r.platforms.length + ' 个网站</span>';
+
+  if (s.works) {
+    const wt = s.works + ' 份作业'
+      + (s.wPending ? '，其中 ' + s.wPending + ' 份未交' : '')
+      + (s.wUnknown ? '，' + s.wUnknown + ' 份状态未知' : '');
+    badges += '<span class="hw' + (s.wPending ? ' has' : '') + '" title="' + esc(wt) + '">作业 ' + s.works + '</span>';
+  }
+
+  if (s.exams) {
+    const pend = pendingExams(r);
+    if (pend.length) {
+      const f = pend[0];
+      const tip = '未交卷的考试：\n'
+        + pend.map((x) => '· ' + x.course + ' — ' + x.exam.title
+          + (x.exam.topicNumber ? '（' + x.exam.topicNumber + ' 题）' : '')
+          + (x.exam.started ? '（已作答，分数未出）' : '')).join('\n')
+        + '\n\n点击进入第一场考试页面（新标签页）';
+      badges += '<span class="hw exam" title="' + esc(tip) + '"'
+        + ' data-exam-user="' + esc(r.username) + '"'
+        + ' data-exam-base="' + esc(f.platform.base_url || '') + '"'
+        + ' data-exam-node="' + (f.exam.nodeId || '') + '"'
+        + ' data-exam-id="' + (f.exam.examId || '') + '">考试未交 ' + pend.length + ' 场</span>';
+    } else {
+      badges += '<span class="hw exam-done" title="' + esc('共 ' + s.done + ' 场考试，已全部交卷') + '">'
+        + '考试已交 ' + s.done + ' 场</span>';
+    }
+  }
+
+  if (s.fail) {
+    badges += '<span class="hw" style="color:#e5534b;border-color:rgba(229,83,75,.4)"'
+      + ' title="平台登录或接口失败，展开看原因">扫描失败 ' + s.fail + '</span>';
+  }
+
+  const blocks = (r.platforms || []).map((p) => platformBlock(r.username, p)).join('');
+
+  return '<div class="prog-acc' + (OPEN_ACC.has(r.username) ? ' open' : '') + '" data-acc="' + esc(r.username) + '">'
+    + '<div class="prog-acc-head">'
+    +   '<div class="prog-user">'
+    +     (blocks ? '<span class="caret">▶</span>' : '')
+    +     '<span class="pu">' + esc(r.username) + '</span>'
+    +     '<small class="pc">' + esc(fin) + '</small>'
+    +   '</div>'
+    +   '<div class="prog-mid">'
+    +     '<div class="prog-course"><span class="pn" title="' + esc(course) + '">' + esc(course) + '</span>'
+    +       badges + '</div>'
+    +     '<div class="prog-track"><div class="prog-fill ' + (done ? 'done' : 'doing') + '" style="width:' + pct + '%"></div></div>'
+    +     ((r.log && r.log.currentNode)
+          ? '<div class="prog-node" title="刷课程序正在学习的视频节点，不是课程总进度">正在学习：'
+            + esc(r.log.currentNode)
+            + (r.log.currentNodePercent ? ' · 本节 ' + r.log.currentNodePercent + '%' : '')
+            + '</div>'
+          : '')
+    +   '</div>'
+    +   '<div class="prog-pct ' + (done ? 'done' : 'doing') + '"><span>' + pct + '%</span></div>'
+    + '</div>'
+    + (blocks ? '<div class="prog-platforms">' + blocks + '</div>' : '')
+    + '</div>';
+}
+
+/** 考试「未交 → 已交」时立刻弹提示，这就是"实时"的观感 */
+function detectChanges(rows) {
+  const now = new Map();
+  const changes = [];
+
+  rows.forEach((r) => (r.platforms || []).forEach((p) => {
+    if (!p || !p.ok) return;
+    liveCourses(p).forEach((c) => (c.exams || []).forEach((e) => {
+      if (!e || e.examId == null || typeof e.finished !== 'boolean') return;
+      const k = r.username + '|' + (p.base_url || '') + '|' + e.nodeId + '|' + e.examId;
+      now.set(k, e.finished);
+      const prev = EXAM_SEEN.get(k);
+      if (prev === false && e.finished === true) changes.push(r.username + ' ' + e.title + ' 已交卷');
+      else if (prev === true && e.finished === false) changes.push(r.username + ' ' + e.title + ' 变回未交');
+    }));
+  }));
+
+  EXAM_SEEN.clear();
+  now.forEach((v, k) => EXAM_SEEN.set(k, v));
+
+  if (!examSeenInit) { examSeenInit = true; return; }   // 首次只建基线，不弹
+  if (changes.length) {
+    lastEvent = hm(new Date().toISOString()) + ' · ' + changes[0];
+    toast(changes.join('；'), 'ok');
+  }
+}
+
+function renderAll() {
+  const rows = buildRows();
+  // 带 ?expand=1 打开时默认全展开，方便一眼看完所有考试/作业
+  if (/[?&]expand=1(&|$)/.test(location.search)) rows.forEach((r) => {
+    OPEN_ACC.add(r.username);
+    r.platforms.forEach((p) => {
+      if (p && p.ok && liveCourses(p).length) OPEN_SITES.add(siteKey(r.username, p));
+    });
+  });
+  detectChanges(rows);
+
+  const total = rows.length;
+  const doneCount = rows.filter(accDone).length;
+  const sum = accSummary({ platforms: rows.reduce((acc, r) => acc.concat(r.platforms || []), []) });
+
+  $('progDone').textContent = doneCount;
+  $('progTotal').textContent = total;
+
+  let badge = '已停止';
+  if (PROG && PROG.running) badge = '刷课中';
+  else if (PROG && PROG.allComplete && total && doneCount === total) badge = '全部完成';
+  if (STATUS_INFO && STATUS_INFO.scanning) badge = '扫描中';
+  $('progBadge').textContent = badge;
+
+  const parts = [];
+  if (sum.exams) {
+    parts.push('考试 <b>' + sum.exams + '</b> 场 · 未交 <b class="' + (sum.pending ? 'red' : '') + '">'
+      + sum.pending + '</b> · 已交 <b>' + sum.done + '</b>');
+  }
+  if (sum.works) {
+    parts.push('作业 <b>' + sum.works + '</b> 份'
+      + (sum.wPending ? ' · 未交 <b class="red">' + sum.wPending + '</b>' : ''));
+  }
+  if (sum.fail) parts.push('<b class="red">' + sum.fail + '</b> 个平台扫描失败');
+  if (!parts.length) parts.push('考试 / 作业：等待首次扫描…');
+  $('exSum').innerHTML = parts.join('　·　');
+
+  const st = $('scanTime');
+  if (STATUS_INFO && STATUS_INFO.scanning) {
+    st.textContent = '扫描中…';
+    st.className = 'scan-time live';
+  } else if (STATUS_INFO && STATUS_INFO.scannedAt) {
+    st.textContent = '更新于 ' + hm(STATUS_INFO.scannedAt)
+      + '（用时 ' + ((STATUS_INFO.tookMs || 0) / 1000).toFixed(1) + 's）';
+    st.className = 'scan-time';
+  } else {
+    st.textContent = '等待首次扫描…';
+    st.className = 'scan-time';
+  }
+
+  $('evtLine').innerHTML = lastEvent ? ('最近变化：<b>' + esc(lastEvent) + '</b>') : '';
+  $('progEmpty').style.display = total ? 'none' : 'block';
+
+  // 数据没变就不重建 DOM，避免进度条动画被打断
+  const key = JSON.stringify([rows, STATUS_INFO && STATUS_INFO.scanning, STATUS_INFO && STATUS_INFO.scannedAt]);
+  if (key === RENDER_KEY) return;
+  RENDER_KEY = key;
+
+  const list = $('progList');
+  if (!total) { list.innerHTML = ''; return; }
+  list.innerHTML = rows.map(rowHtml).join('');
+}
+
+/* 4 秒一个心跳：进度 + 考试/作业状态一起刷 */
+let ticking = false;
+async function tick() {
+  if (ticking || document.hidden) return;
+  ticking = true;
+  try {
+    await Promise.all([pullProgress(), pullStatus(), pullAnswer()]);
+    renderAll();
+    renderAnswer();
+  } finally {
+    ticking = false;
+  }
+}
+
+/** 「立即刷新」：让服务端马上重扫一遍，全程有明确反馈 */
+async function rescan() {
+  const btn = $('btnProgRefresh');
+  const t0 = Date.now();
+  btn.disabled = true;
+  btn.textContent = '扫描中…';
+  if (STATUS_INFO) STATUS_INFO.scanning = true;
+  renderAll();
+
+  try {
+    const r = await fetch('/api/status/scan', { method: 'POST' });
+    STATUS_INFO = await r.json();
+    await pullProgress();
+    renderAll();
+
+    const sum = accSummary({ platforms: buildRows().reduce((a, x) => a.concat(x.platforms || []), []) });
+    const took = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    let msg;
+    if (!sum.exams) msg = '已刷新：这些课程里没有考试（' + took + '）';
+    else if (sum.pending) {
+      msg = '已刷新：' + sum.pending + ' 场考试未交（共 ' + sum.exams + ' 场）' + (sum.works ? '，作业 ' + sum.works + ' 份' : '') + '，' + took;
+    } else {
+      msg = '已刷新：' + sum.exams + ' 场考试全部已交' + (sum.works ? '，作业 ' + sum.works + ' 份' : '') + '，' + took;
+    }
+    toast(msg, 'ok');
+  } catch (e) {
+    toast('刷新失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '立即刷新';
+  }
+}
+
+/** 事件委托：展开/收起、点考试标签跳转、失败重试 */
+let listBound = false;
+function bindList() {
+  if (listBound) return;
+  listBound = true;
+
+  $('progList').addEventListener('click', (ev) => {
+    const ab = ev.target.closest('[data-ans-id]');
+    if (ab) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      answerOneWork(ab);
+      return;
+    }
+    const xb = ev.target.closest('[data-exam-ans-id]');
+    if (xb) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      answerOneExam(xb);
+      return;
+    }
+    const ex = ev.target.closest('[data-exam-node]');
+    if (ex) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openExam(ex.dataset.examUser, ex.dataset.examBase, ex.dataset.examNode, ex.dataset.examId);
+      return;
+    }
+    const wk = ev.target.closest('[data-work-node]');
+    if (wk) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openWork(wk.dataset.workUser, wk.dataset.workBase, wk.dataset.workNode, wk.dataset.workId);
+      return;
+    }
+    if (ev.target.closest('[data-rescan]')) { rescan(); return; }
+
+    const site = ev.target.closest('.prog-pf-head[data-site-toggle]');
+    if (site) {
+      const block = site.parentElement;
+      const accEl = site.closest('.prog-acc');
+      const key = (accEl ? accEl.dataset.acc : '') + '\n' + normBase(block.dataset.base);
+      const open = !block.classList.contains('open');
+      block.classList.toggle('open', open);
+      if (open) OPEN_SITES.add(key);
+      else OPEN_SITES.delete(key);
+      return;
+    }
+
+    const head = ev.target.closest('.prog-acc-head');
+    if (!head) return;
+    const acc = head.parentElement;
+    acc.classList.toggle('open');
+    const u = acc.dataset.acc;
+    if (!u) return;
+    if (acc.classList.contains('open')) OPEN_ACC.add(u);
+    else OPEN_ACC.delete(u);
+  });
+}
+
+/**
+ * 平台答题页是手机 H5（根字号 = 100vw / 7.5），桌面宽度下会被放大得离谱。
+ * 用固定手机宽度的独立窗口打开，字号就正常了（平台禁止 iframe 嵌入）。
+ */
+function openPaperWindow(url) {
+  const w = 480, h = 900;
+  const left = Math.max(0, Math.round((window.screen.width - w) / 2));
+  const top = Math.max(0, Math.round((window.screen.height - h) / 2));
+  const win = window.open(url, 'xh_paper',
+    'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top
+    + ',resizable=yes,scrollbars=yes');
+  if (!win) toast('窗口被浏览器拦截了，请允许本站弹窗后重试', 'err');
+  else win.focus();
+  return win;
+}
+
+/** 走本地接口实时登录拿新 token，再跳到平台真实考试页 */
+function openExam(user, base, nodeId, examId) {
+  if (!user || !nodeId) return;
+  const q = new URLSearchParams({ username: user, base: base || '', nodeId: nodeId });
+  if (examId) q.set('examId', examId);
+  openPaperWindow('/api/exam/open?' + q.toString());
+}
+
+/** 作业未交：本地接口会先调 work/start，再跳到带 token 的答题页 */
+function openWork(user, base, nodeId, workId) {
+  if (!user || !nodeId) return;
+  const q = new URLSearchParams({ username: user, base: base || '', nodeId: nodeId });
+  if (workId) q.set('workId', workId);
+  openPaperWindow('/api/work/open?' + q.toString());
+}
+
+/** 单独让 AI 作答/重答一份作业；进度显示在上面的「自动写作业」卡片里 */
+async function answerOneWork(btn) {
+  if (ANS && ANS.running) {
+    toast('自动写作业正在运行，请等它结束后再单独作答', 'err');
+    return;
+  }
+  const payload = {
+    username: btn.dataset.ansUser,
+    base: btn.dataset.ansBase,
+    nodeId: Number(btn.dataset.ansNode) || 0,
+    workId: Number(btn.dataset.ansId) || 0,
+    courseId: Number(btn.dataset.ansCourse) || 0,
+    courseName: btn.dataset.ansCourseName || '',
+  };
+  const title = btn.dataset.ansTitle || ('作业 ' + payload.workId);
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '启动中…';
+  try {
+    const r = await fetch('/api/answer/work', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || '启动失败');
+    ANS = j;
+    renderAnswer();
+    toast('已开始 AI 作答：' + payload.username + ' · ' + title + '（进度见上方卡片）', 'ok');
+  } catch (e) {
+    toast('启动失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+/** 单独让 AI 完成一场考试：不可逆，先弹确认；进度显示在上面的「自动写作业」卡片里 */
+async function answerOneExam(btn) {
+  if (ANS && ANS.running) {
+    toast('已有自动答题任务在运行，请等它结束后再试', 'err');
+    return;
+  }
+  const payload = {
+    username: btn.dataset.examAnsUser,
+    base: btn.dataset.examAnsBase,
+    courseId: Number(btn.dataset.examAnsCourse) || 0,
+    courseName: btn.dataset.examAnsCourseName || '',
+    nodeId: Number(btn.dataset.examAnsNode) || 0,
+    examId: Number(btn.dataset.examAnsId) || 0,
+    title: btn.dataset.examAnsTitle || '期末考试',
+    confirm: true,
+  };
+  const started = btn.dataset.examAnsStarted === '1';
+  const msg = '确定让 AI 自动完成这场考试吗？\n\n'
+    + (payload.courseName ? payload.courseName + ' · ' : '') + payload.title + '\n'
+    + (started
+      ? '这场考试已经开始，AI 会接着答完并自动交卷。\n'
+      : '这场考试尚未开始，AI 会立即开始作答并自动交卷。\n')
+    + '开始 / 交卷都会消耗作答机会，交卷后不能重考。\n'
+    + '确认后请在进度卡片里查看结果，不要重复点击。';
+  if (!window.confirm(msg)) return;
+
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '启动中…';
+  try {
+    const r = await fetch('/api/answer/exam', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || '启动失败');
+    ANS = j;
+    renderAnswer();
+    toast('已开始考试自动作答：' + payload.username + ' · ' + payload.title + '（进度见上方卡片）', 'ok');
+  } catch (e) {
+    toast('启动失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+/** 精简显示平台域名 */
+function shortUrl(url) {
+  try {
+    return new URL(url).hostname;
+  } catch (e) {
+    return String(url || '');
+  }
+}
+
+
+
+
+
+/** 逐个登录验证账号。刷课程序遇到无效账号会直接 FATA 退出，先预检可避免白跑。 */
+async function probeAccounts() {
+  const users = (CFG.users || []).slice();
+  if (!users.length) return toast('没有账号可检测', 'err');
+
+  const btn = $('btnProbe');
+  btn.disabled = true;
+  btn.textContent = '检测中…';
+  $('warnBox').innerHTML = '';
+
+  try {
+    const { good, bad } = await validateAndQuarantine(users);
+
+    if (!bad.length) {
+      toast('全部 ' + good.length + ' 个账号登录正常 ✓', 'ok');
+      return;
+    }
+
+    // 有不合格的：已从正式列表移除并放进待修复区，剩下的照常刷
+    await persistConfig();
+    await autostartMooc();
+
+    $('warnBox').innerHTML =
+      '<div class="warn-box"><b>' + bad.length + ' 个账号合格性不通过，已移入「待修复账号」</b>\n' +
+      bad.map((x) => '· ' + acctLabel(x.u) + '  →  ' + x.reason).join('\n') +
+      '\n\n其余 <b>' + good.length + ' 个账号</b>不受影响，已重新开始刷课。\n' +
+      '在下方「待修复账号」里填入正确密码，点「验证并加入」即可自动恢复。</div>';
+
+    toast('检测完成：' + good.length + ' 个正常，' + bad.length + ' 个已隔离', 'err');
+    $('pendingCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) {
+    toast('检测失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '检测账号有效性';
+  }
+}
+
+/** 启动前自动预检：不合格的隔离掉，只带合格账号启动，避免整个程序被带崩。 */
+async function startWithCheck() {
+  const users = (CFG.users || []).slice();
+  if (!users.length) return toast('没有账号', 'err');
+
+  const btn = $('btnStart');
+  btn.disabled = true;
+  btn.textContent = '检测中…';
+  try {
+    const { good, bad } = await validateAndQuarantine(users);
+
+    if (bad.length) {
+      await persistConfig();
+      $('warnBox').innerHTML =
+        '<div class="warn-box"><b>' + bad.length + ' 个账号无法登录，已隔离</b>（否则刷课程序会立即退出）：\n' +
+        bad.map((x) => '· ' + acctLabel(x.u) + '  →  ' + x.reason).join('\n') +
+        '\n\n正在用其余 ' + good.length + ' 个账号启动…</div>';
+    }
+
+    if (!CFG.users.length) {
+      toast('没有可用账号，无法启动', 'err');
+      return;
+    }
+    // 刚才隔离掉了账号 → 配置变了，重启才能生效；否则按普通启动处理
+    if (bad.length) {
+      await autostartMooc();
+      toast('已用 ' + CFG.users.length + ' 个正常账号启动', 'ok');
+    } else {
+      await moocAction('start');
+    }
+  } catch (e) {
+    toast('预检失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '启动刷课程序';
+  }
+}
+
+/* ------------------------------------------------------------ 控制 */
+async function moocAction(action) {
+  const r = await fetch('/api/mooc/' + action, { method: 'POST' });
+  const j = await r.json();
+  if (action === 'start') {
+    if (j.already) toast('程序已在运行', 'err');
+    else if (j.running) toast('刷课程序已启动（PID ' + j.pid + '）', 'ok');
+    else toast('启动失败，可能端口被占用', 'err');
+  } else {
+    toast(j.running ? '停止失败' : '刷课程序已停止', j.running ? 'err' : 'ok');
+  }
+  $('moocHint').style.display = j.running ? 'flex' : 'none';
+  setTimeout(() => loadState(true), 800);
+}
+
+function logOpen() {
+  return $('logCard').style.display !== 'none';
+}
+
+function stopLogPolling() {
+  if (logTimer) { clearInterval(logTimer); logTimer = null; }
+}
+
+async function loadLog() {
+  if (!logOpen()) return;
+  try {
+    const r = await fetch('/api/log');
+    const t = await r.text();
+    if (!logOpen()) return;
+    const box = $('logbox');
+    box.textContent = t;
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    if (!logOpen()) return;
+    $('logbox').textContent = '日志加载失败：' + e.message;
+  }
+}
+
+function openLog(scroll) {
+  $('logCard').style.display = '';
+  loadLog();
+  stopLogPolling();
+  logTimer = setInterval(loadLog, 3000);
+  if (scroll) $('logCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function closeLog() {
+  stopLogPolling();
+  $('logCard').style.display = 'none';
+  $('logbox').textContent = '点击「查看实时日志」加载';
+}
+
+/* -------------------------------------------------------------- 初始化 */
+function markDirty() { dirty = true; }
+
+  $('btnBulkAdd').addEventListener('click', bulkAdd);
+  $('btnSave').addEventListener('click', save);
+  $('btnReload').addEventListener('click', () => loadState());
+  $('btnStart').addEventListener('click', startWithCheck);
+  $('btnStop').addEventListener('click', () => moocAction('stop'));
+$('btnLog').addEventListener('click', () => openLog(true));
+$('btnLogClose').addEventListener('click', closeLog);
+$('moocHintLog').addEventListener('click', () => openLog(true));
+$('btnProgRefresh').addEventListener('click', rescan);
+$('btnProbe').addEventListener('click', probeAccounts);
+$('btnAiSave').addEventListener('click', saveAiSettingsClick);
+$('btnAiTest').addEventListener('click', testAi);
+$('btnAnswerStart').addEventListener('click', startAnswering);
+$('btnAnswerStop').addEventListener('click', stopAnswering);
+
+$('btnAddRow').addEventListener('click', () => {
+  let url = $('bulkSite').value;
+  if (!url || url === '__custom__') {
+    url = SITES.length ? SITES[0].url : '';
+  }
+  CFG.users = CFG.users || [];
+  CFG.users.push({ base_url: url, school_id: 0, username: '', password: '' });
+  renderUsers();
+  markDirty();
+  const last = $('usersBody').lastElementChild;
+  if (last) {
+    const inp = last.querySelector('input[data-uk="username"]');
+    if (inp) inp.focus();
+  }
+  toast('已加一行，填好学号和密码后点「保存配置」');
+});
+$('btnAddSite').addEventListener('click', () => {
+  const name = $('sName').value.trim();
+  const url = $('sUrl').value.trim().replace(/\/+$/, '');
+  if (!name) return toast('请填写名称', 'err');
+  if (!/^https?:\/\/[^\s/]+/.test(url)) return toast('网站地址需以 http:// 或 https:// 开头', 'err');
+  if (SITES.some((s) => s.name === name)) return toast('已存在同名预设', 'err');
+  SITES.push({ name, url, school_id: Math.max(0, Number($('sSchool').value) || 0) });
+  $('sName').value = ''; $('sUrl').value = '';
+  markDirty(); renderSites();
+  toast('已添加网站预设', 'ok');
+});
+
+$('bulkSite').addEventListener('change', () => {
+  const v = $('bulkSite').value;
+  const s = SITES.find((x) => normBase(x.url) === normBase(v));
+  if (s) $('bulkSchool').value = Number(s.school_id) || 0;
+  $('customUrlWrap').style.display = v === '__custom__' ? 'block' : 'none';
+});
+
+['gServer','gLimit'].forEach((id) => $(id).addEventListener('input', markDirty));
+
+window.addEventListener('beforeunload', (e) => {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
+bindList();
+loadState(true).then(() => tick());
+loadAiSettings().then(() => pullAnswer().then(renderAnswer));
+setInterval(() => { if (!dirty) loadState(true); }, 15000);
+// 4 秒一个心跳：日志进度 + 平台考试/作业状态（状态接口读的是服务端内存，几乎零成本）
+setInterval(tick, 4000);
+</script>
+</body>
+</html>
