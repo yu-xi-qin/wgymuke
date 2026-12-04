@@ -2,7 +2,7 @@
 
 ## 下载
 
-不想看源码？直接下载打包好的最新版：
+请直接下载打包好的最新版：
 
 **[⬇ 下载最新版（GitHub Releases）](https://github.com/yu-xi-qin/wgymuke/releases/latest)**
 
